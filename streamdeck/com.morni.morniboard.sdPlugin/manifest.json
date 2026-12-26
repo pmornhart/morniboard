@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.morni.morniboard",
+  "Name": "MorniBoard",
+  "Version": "1.0.0.0",
+  "Author": "Morni",
+  "Description": "Spielt Sounds aus dem MorniBoard, ohne dass du etwas einstellen musst.",
+  "Category": "MorniBoard",
+  "CategoryIcon": "bilder/kategorie",
+  "Icon": "bilder/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.6"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "20"
+  },
+  "Actions": [
+    {
+      "Name": "Board-Platz",
+      "UUID": "com.morni.morniboard.platz",
+      "Icon": "bilder/a-platz",
+      "Tooltip": "Füllt sich von selbst mit den Sounds deines Boards. Einfach auf viele Tasten ziehen.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "bilder/t-platz",
+          "TitleAlignment": "middle"
+        }
+      ],
+      "UserTitleEnabled": true
+    },
+    {
+      "Name": "Bestimmter Sound",
+      "UUID": "com.morni.morniboard.sound",
+      "Icon": "bilder/a-sound",
+      "Tooltip": "Spielt immer denselben Sound.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "bilder/t-sound",
+          "TitleAlignment": "middle"
+        }
+      ],
+      "PropertyInspectorPath": "pi/sound.html",
+      "UserTitleEnabled": true
+    },
+    {
+      "Name": "Blättern",
+      "UUID": "com.morni.morniboard.seite",
+      "Icon": "bilder/a-seite",
+      "Tooltip": "Zeigt die nächsten Sounds oder das nächste Board.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "bilder/t-seite",
+          "TitleAlignment": "middle"
+        }
+      ],
+      "PropertyInspectorPath": "pi/seite.html",
+      "UserTitleEnabled": true
+    },
+    {
+      "Name": "Alles stoppen",
+      "UUID": "com.morni.morniboard.stopp",
+      "Icon": "bilder/a-stopp",
+      "Tooltip": "Stoppt alle Sounds sofort.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "bilder/t-stopp",
+          "TitleAlignment": "middle"
+        }
+      ],
+      "UserTitleEnabled": true
+    },
+    {
+      "Name": "Mikro stumm",
+      "UUID": "com.morni.morniboard.mikro",
+      "Icon": "bilder/a-mikro",
+      "Tooltip": "Schaltet dein Mikrofon stumm, Sounds laufen weiter.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "bilder/t-mikro",
+          "TitleAlignment": "middle"
+        }
+      ],
+      "UserTitleEnabled": true
+    }
+  ]
+}

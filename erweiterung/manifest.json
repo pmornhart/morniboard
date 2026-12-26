@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "MorniBoard für MyInstants",
+  "version": "1.0.0",
+  "description": "Sounds von MyInstants mit einem Klick ins MorniBoard holen.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqTBykRnGLesxzyLosOnmySyj9RYJ8zfEJQ93dRtFetUnph26CkqREOiiQL+weUBwEmotfANN3VSEbMh2WCbO1bUr13FD6Nfga+R2F3L+HRkDnqICRK4iJCLYsEs7RWd94MoQajAk7vMFKgxlLe6fI/tfNV69m1MkQYpxHRyzXIOdkIh8cWUgJv9kQOY7bBG5n3R53xQ+C5+arm+0jZtXZ0PZ3PVstDq95hUGI5ikVCGRU6Fhx/LMD0MFS5w2DxKyeG4qUEsSSUdMXNRULiFubEisYnZW1d02EFqqg5kXkwWUBXqKi64yDhxz3RGnkM+voCYUujx/kgjz7mxvUiX47QIDAQAB",
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "hintergrund.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.myinstants.com/*",
+        "https://myinstants.com/*"
+      ],
+      "js": [
+        "knopf.js"
+      ],
+      "css": [
+        "knopf.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "48": "symbol48.png",
+    "128": "symbol128.png"
+  }
+}

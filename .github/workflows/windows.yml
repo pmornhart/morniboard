@@ -1,0 +1,68 @@
+name: Windows
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  bauen:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Stream-Deck-Plugin
+        shell: bash
+        run: mkdir -p ausgabe && cd streamdeck && npm ci --no-audit --no-fund && npm run build && npm run pack
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            app/target
+          key: rust-${{ hashFiles('app/Cargo.lock') }}
+      - name: Tests und Programm
+        shell: bash
+        run: cd app && cargo test --release --locked && cargo build --release --locked
+      # Auf echtem Windows mit echtem VB-CABLE: Verzögerung und Stream-Schutz messen.
+      - name: Virtuelle Tongeräte
+        shell: pwsh
+        run: |
+          Start-Service audiosrv -ErrorAction SilentlyContinue
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile cable.zip
+          if ((Get-FileHash cable.zip).Hash -ne 'bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90') { throw 'VB-CABLE hat sich geaendert' }
+          Expand-Archive cable.zip cable
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip -OutFile hifi.zip
+          Expand-Archive hifi.zip hifi
+          Get-ChildItem cable, hifi -Recurse -Include *.sys, *.cat, *.exe | ForEach-Object { (Get-AuthenticodeSignature $_).SignerCertificate } | Where-Object { $_ } | Sort-Object Thumbprint -Unique | ForEach-Object { $s = Get-Item Cert:\LocalMachine\TrustedPublisher; $s.Open('ReadWrite'); $s.Add($_); $s.Close() }
+          Start-Process cable\VBCABLE_Setup_x64.exe '-i -h' -Wait
+          Get-ChildItem hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1 | ForEach-Object { Start-Process $_.FullName '-i -h' -Wait }
+          Start-Sleep 5
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: Messen
+        shell: pwsh
+        run: |
+          Start-Process app\target\release\MorniBoard.exe '--selbsttest','messung.json' -Wait
+          Get-Content messung.json
+          $m = Get-Content messung.json | ConvertFrom-Json
+          if ($m.fehler) { throw $m.fehler }
+          $ms = ($m.kabel_ms | Measure-Object -Maximum).Maximum
+          if (-not $ms -or $ms -gt 150) { throw "Verzoegerung zu hoch: $ms ms" }
+          if (-not $m.schutz.gueltig) { throw 'Stream-Test nicht aussagekraeftig' }
+          if (-not $m.schutz.mikro_dicht) { throw 'Stimme waere im Stream zu hoeren' }
+      - name: Paket
+        shell: bash
+        run: |
+          python paket/packen.py app/target/release/MorniBoard.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: MorniBoard, path: "ausgabe/*" }
+  veroeffentlichen:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: MorniBoard }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" MorniBoard.exe MorniBoard.exe.sha256 MorniBoard.zip com.morni.morniboard.streamDeckPlugin -R "$GITHUB_REPOSITORY" --title "MorniBoard $GITHUB_REF_NAME" --notes $'Neue Version vom MorniBoard.\n\nVerfasst mit Claude 🤖'

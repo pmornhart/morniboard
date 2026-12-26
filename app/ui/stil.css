@@ -1,0 +1,111 @@
+/* Aussehen: Frontplatte eines Samplers. Farbe kommt nur von den Tasten und vom Stopp-Knopf. */
+:root{color-scheme:light dark;
+ --platte:light-dark(#d5d8d2,#23272a);--mulde:light-dark(#bfc3bc,#181b1d);--hell:light-dark(#eceee9,#31363a);
+ --tinte:light-dark(#1a1d1b,#e9ece7);--matt:light-dark(#50564f,#a3aaa4);--linie:light-dark(#a9aea6,#3d4347);
+ --rot:#e2401f;--rot-tinte:#fff;--gruen:light-dark(#1f7a3d,#5fce82)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--platte);color:var(--tinte);font:15px/1.4 Bahnschrift,"DIN Alternate","Barlow","Segoe UI",sans-serif;user-select:none}
+h2{margin:0;font-size:22px;line-height:1.15;font-weight:600}
+h3{margin:0 0 4px;font-size:16px}
+p{margin:0;max-width:62ch}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{min-height:40px;padding:0 16px;border:0;border-radius:6px;background:var(--tinte);color:var(--platte);cursor:pointer;white-space:nowrap}
+button:hover{filter:brightness(1.12)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.5;cursor:default}
+button.leise{background:none;color:var(--tinte);box-shadow:inset 0 0 0 1px var(--linie)}
+button.leise:hover{background:var(--hell);filter:none}
+button.weg{background:none;color:light-dark(#a82508,#ff8d73);margin-left:auto}
+:focus-visible{outline:3px solid light-dark(#0b57d0,#8ab4ff);outline-offset:2px}
+.nur-vorleser{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+header{display:flex;gap:10px;padding:14px 18px 10px}
+#eingabe{flex:1;display:flex;background:var(--mulde);border-radius:6px}
+#feld{flex:1;min-height:40px;padding:0 14px;border:0;background:none;border-radius:6px;user-select:text}
+#feld::placeholder{color:var(--matt)}
+#los{border-radius:0 6px 6px 0}
+
+nav{display:flex;gap:2px;padding:0 18px;overflow-x:auto;scrollbar-width:thin}
+nav button{background:none;color:var(--matt);border-radius:6px 6px 0 0;flex:none}
+nav button:hover{background:var(--hell);filter:none}
+nav button[aria-current=true]{background:var(--mulde);color:var(--tinte)}
+nav small{color:var(--matt);font-size:13px;margin-left:6px}
+
+main{display:flex;background:var(--mulde);min-height:0}
+#flaeche{flex:1;overflow-y:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));grid-auto-rows:112px;gap:12px;align-content:start}
+/* Gummitaste: Farbe des Sounds, untere Kante als Höhe, gedrückt sinkt sie ein. */
+.taste{--f:#888;--t:#111;position:relative;display:flex;align-items:flex-end;height:112px;width:100%;padding:12px;border-radius:9px;background:var(--f);color:var(--t);text-align:left;white-space:normal;overflow:hidden;
+ box-shadow:inset 0 2px 0 rgb(255 255 255/.32),inset 0 -5px 0 rgb(0 0 0/.24),0 2px 3px rgb(0 0 0/.35);font-size:15px;line-height:1.15;font-weight:600}
+.taste span{position:relative;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding-bottom:4px}
+.taste:active,.taste.an{transform:translateY(3px);box-shadow:inset 0 2px 5px rgb(0 0 0/.35),0 0 0 3px var(--tinte)}
+.taste.an::before{content:"";position:absolute;inset:0;background:rgb(255 255 255/.38);transform-origin:left;animation:lauf var(--ms) linear forwards}
+@keyframes lauf{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.taste.zieht{opacity:.4}
+.taste.ziel{box-shadow:0 0 0 3px var(--tinte)}
+.platz{position:relative}
+.stift{position:absolute;top:4px;right:4px;min-height:32px;padding:0 9px;font-size:13px;background:rgb(0 0 0/.55);color:#fff;opacity:0}
+.platz:hover .stift,.stift:focus-visible{opacity:1}
+.leer{grid-column:1/-1;grid-row:span 3;align-self:center;justify-self:center;display:grid;gap:14px;max-width:470px;padding:20px 0}
+.leer p{color:var(--matt)}
+.leer .knoepfe{margin:0}
+
+#fund{width:min(370px,46vw);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;background:var(--platte);border-left:1px solid var(--linie)}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px}
+.kopf h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}
+#fund-liste{overflow-y:auto;padding:0 8px}
+.treffer{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 8px;border-radius:6px}
+.treffer:hover{background:var(--hell)}
+.treffer .ton{min-height:36px;width:36px;padding:0;border-radius:50%;background:var(--f);box-shadow:inset 0 2px 0 rgb(255 255 255/.35),inset 0 -3px 0 rgb(0 0 0/.25)}
+.treffer .rein{background:none;color:inherit;text-align:left;white-space:normal;padding:4px 0;min-height:40px;overflow-wrap:anywhere;line-height:1.2}
+.treffer em{font-style:normal;font-size:13px;color:var(--gruen)}
+.fuss{display:flex;gap:8px;padding:12px 16px 6px;flex-wrap:wrap}
+.fuss button{flex:1 0 auto}
+.quelle{padding:0 16px 12px;font-size:13px;color:var(--matt)}
+.nichts{padding:16px;color:var(--matt)}
+
+footer{display:flex;align-items:center;gap:16px;padding:12px 18px;flex-wrap:wrap}
+#mikro{min-width:112px;background:var(--hell);color:var(--tinte);box-shadow:inset 0 0 0 1px var(--linie)}
+#mikro[aria-pressed=true]{background:var(--rot);color:var(--rot-tinte);box-shadow:none}
+.messer{width:110px;height:12px;border-radius:3px;background:var(--mulde);overflow:hidden}
+.messer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2f9e55 0 65%,#e5a714 65% 85%,var(--rot) 85%);clip-path:inset(0 100% 0 0);transition:clip-path .08s linear}
+.regler{display:flex;align-items:center;gap:8px;font-size:14px}
+input[type=range]{accent-color:var(--tinte);width:110px}
+#stand{flex:1;font-size:14px;color:var(--matt);min-width:150px}
+#stand.schlecht{color:light-dark(#a82508,#ff8d73)}
+#stopp{background:var(--rot);color:var(--rot-tinte);font-weight:600;min-width:120px}
+
+dialog{border:0;border-radius:10px;padding:26px;width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;background:var(--platte);color:var(--tinte);box-shadow:0 20px 60px rgb(0 0 0/.5)}
+dialog[open]{display:grid;gap:16px}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+.knoepfe{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.klein{font-size:13px;color:var(--matt)}
+.fehler{color:light-dark(#a82508,#ff8d73)}
+#schritte{list-style:none;margin:0;padding:0}
+#schritte li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--linie)}
+#schritte li::after{content:attr(data-stand);color:var(--matt)}
+#schritte li[data-stand=fertig]::after{color:var(--gruen)}
+#danach{padding:14px 16px;border-radius:8px;background:var(--hell)}
+.zeilen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:10px 18px;align-items:center}
+.zeilen select,.zeilen input[type=text]{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--linie);border-radius:6px;background:var(--hell);user-select:text}
+.zeilen input[type=color]{width:76px;height:40px;padding:3px;border:1px solid var(--linie);border-radius:6px;background:var(--hell)}
+.zeilen input[type=range]{width:100%}
+.schalter{appearance:none;width:46px;height:26px;margin:7px 0;border-radius:13px;background:var(--linie);position:relative;cursor:pointer}
+.schalter::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .12s}
+.schalter:checked{background:light-dark(#1f7a3d,#3a9a5a)}
+.schalter:checked::after{left:23px}
+.aktionen>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--linie)}
+.aktionen span{color:var(--matt);font-size:14px;grid-column:1}
+.aktionen b span{color:inherit;font-size:inherit}
+.aktionen button{grid-column:2;grid-row:1/3}
+
+#d-einstellungen .knoepfe{position:sticky;bottom:-26px;margin:0 -26px -26px;padding:14px 26px 20px;background:var(--platte)}
+
+#hinweise{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:none;z-index:9;width:min(560px,90vw)}
+#hinweise div{padding:10px 16px;border-radius:6px;background:var(--tinte);color:var(--platte);box-shadow:0 4px 14px rgb(0 0 0/.35)}
+#hinweise .fehler{background:var(--rot);color:#fff}
+#ablage{position:fixed;inset:12px;display:grid;place-items:center;border:3px dashed var(--tinte);border-radius:12px;background:color-mix(in srgb,var(--platte) 88%,transparent);font-size:24px;z-index:8;pointer-events:none}
+@media(max-width:760px){header{flex-wrap:wrap}#eingabe{flex-basis:100%}#fund{position:absolute;inset:0 0 0 auto;width:min(370px,100vw);z-index:5}.zeilen{grid-template-columns:minmax(0,1fr) minmax(0,46%)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

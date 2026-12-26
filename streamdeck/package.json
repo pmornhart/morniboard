@@ -1,0 +1,11 @@
+{
+  "name": "morniboard-streamdeck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/plugin.js --bundle --platform=node --target=node20 --format=cjs --outfile=com.morni.morniboard.sdPlugin/bin/plugin.js",
+    "pack": "streamdeck validate com.morni.morniboard.sdPlugin && streamdeck pack com.morni.morniboard.sdPlugin --output ../ausgabe --force",
+    "test": "node test.mjs"
+  },
+  "devDependencies": { "@elgato/cli": "1.10.8", "esbuild": "^0.25.0", "ws": "^8.18.0" }
+}

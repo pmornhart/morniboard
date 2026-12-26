@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head><body>
+<label for="w">Sound</label><select id="w"></select><p id="t"></p>
+<script src="pi.js"></script><script>
+window.zeigen = p => {
+  if (!p) return;
+  document.getElementById('t').textContent = p.da ? '' : 'MorniBoard läuft gerade nicht. Starte es, dann erscheint hier die Liste.';
+  wahl.replaceChildren(new Option('Bitte wählen', ''), ...p.boards.map(b => { const g = document.createElement('optgroup'); g.label = b.name; g.append(...b.sounds.map(s => new Option(s.name, s.id))); return g; }));
+  wahl.value = einst.id || '';
+};
+wahl.onchange = () => speichern({ id: wahl.value, name: wahl.selectedOptions[0].textContent });
+</script></body></html>

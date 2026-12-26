@@ -1,0 +1,62 @@
+<p align="center"><img src="docs/logo.png" width="110" alt=""></p>
+<h1 align="center">MorniBoard</h1>
+<p align="center">Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants mit einem Klick.</p>
+<p align="center">
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1d1b" alt="Windows 10 und 11">
+<img src="https://img.shields.io/badge/Stream%20Deck-6.6%2B-e2401f" alt="Stream Deck 6.6 oder neuer">
+<img src="https://img.shields.io/badge/Lizenz-MIT-1f7a3d" alt="MIT-Lizenz">
+</p>
+
+![MorniBoard mit einem importierten Board](docs/board.png)
+
+## Was es kann
+
+- **Nichts einstellen:** Ein Klick richtet das virtuelle Mikrofon ein und macht es zum Windows-Standard. Discord auf „Default“ nimmt es von selbst.
+- **Sounds holen:** MyInstants-Link kopieren, fertig. Ganze Seiten werden ein eigenes Board. Dazu eine Suche in der App und ein Plus-Knopf direkt auf der Website.
+- **Stream Deck:** Die Tasten füllen sich von selbst mit deinem Board und zeigen Name und Farbe.
+- **Echtzeit:** Dein Mikrofon ist wenige Hundertstelsekunden später bei den anderen.
+- **Kein doppeltes Mikro im Discord-Stream:** MorniBoard hält seine Tonspuren aus dem geteilten Bildschirmton heraus und kann das selbst nachmessen.
+- **Gleich laut:** Leise und laute Memes werden angeglichen, nichts übersteuert.
+
+## Installieren
+
+1. `MorniBoard.zip` aus den [Releases](../../releases/latest) laden und entpacken.
+2. `MorniBoard.exe` starten und „Jetzt einrichten“ klicken.
+3. In Discord unter „Sprache & Video“ die Rauschunterdrückung auf „Keine“ stellen, sonst filtert Discord die Sounds weg.
+
+Windows warnt beim ersten Start, weil das Programm kein gekauftes Zertifikat hat: „Weitere Informationen“, dann „Trotzdem ausführen“.
+
+## Stream Deck
+
+![Tasten auf dem Stream Deck](docs/streamdeck.png)
+
+„Board-Platz“ auf beliebig viele Tasten ziehen, dazu „Blättern“, „Alles stoppen“ und „Mikro stumm“.
+
+## So läuft der Ton
+
+![Signalweg](docs/signalweg.png)
+
+Discord nimmt beim Bildschirmteilen den Ton aller Programme auf, egal auf welchem Gerät er landet. Programme, die dein Mikrofon normal an ein virtuelles Gerät weitergeben, sind darum im Stream doppelt zu hören. MorniBoard schreibt im WASAPI-Exklusivmodus ins virtuelle Kabel, also am mitschneidbaren Windows-Mischer vorbei. Geht das nicht, markiert es die Tonspur als nicht mitschneidbar.
+
+## Update
+
+`Update.bat` doppelklicken oder in den Einstellungen suchen. Sounds und Einstellungen bleiben erhalten.
+
+## Selbst bauen
+
+```bash
+cd streamdeck && npm ci && npm run build && npm run pack
+```
+```bash
+cd app && cargo test --release && cargo build --release
+```
+
+Auf Linux startet die App mit simulierten Tongeräten und gibt die Adresse der Oberfläche aus.
+
+## Hinweise
+
+Das virtuelle Mikrofon ist [VB-CABLE von VB-Audio](https://vb-cable.com). VB-CABLE ist Donationware, jede Spende ist willkommen. Es wird bei der Einrichtung direkt vom Hersteller geladen.
+Sounds: Powered by [Myinstants](https://www.myinstants.com). MorniBoard gehört nicht zu MyInstants.
+
+---
+Verfasst mit Claude 🤖

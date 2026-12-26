@@ -1,0 +1,638 @@
+//! Alles rund um Windows: Fenster, Symbol neben der Uhr, Einrichtung, Update, Selbsttests.
+
+use crate::kern::{Fenster, Kern};
+use crate::mixer::Befehl;
+use crate::ton_win as tw;
+use crate::{bestand, holen};
+use anyhow::{anyhow, bail, Context, Result};
+use include_dir::{include_dir, Dir};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use windows::core::{w, Interface, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_ALL, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
+use windows::Win32::System::Registry::*;
+use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+pub const REPO: &str = include_str!("../../repo.txt");
+const KABEL_URL: &str = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip";
+const KABEL_SHA: &str = "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90";
+static PLUGIN: &[u8] = include_bytes!("../../ausgabe/com.morni.morniboard.streamDeckPlugin");
+static ERWEITERUNG: Dir = include_dir!("$CARGO_MANIFEST_DIR/../erweiterung");
+const OHNE_FENSTER: u32 = 0x0800_0000;
+
+fn lokal() -> PathBuf {
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+}
+fn programm() -> PathBuf {
+    lokal().join("Programs").join("MorniBoard").join("MorniBoard.exe")
+}
+/// Was Stream Deck und Autostart starten sollen.
+pub fn start_exe() -> PathBuf {
+    let p = programm();
+    if p.exists() { p } else { std::env::current_exe().unwrap_or(p) }
+}
+
+fn meldung(t: &str) {
+    unsafe {
+        MessageBoxW(None, &HSTRING::from(t), w!("MorniBoard"), MB_OK | MB_ICONINFORMATION);
+    }
+}
+
+fn oeffne(was: &str) {
+    unsafe {
+        ShellExecuteW(None, w!("open"), &HSTRING::from(was), None, None, SW_SHOWNORMAL);
+    }
+}
+
+// ---------- Start mit besonderen Aufgaben ----------
+
+pub fn sonderstart(args: &[String]) -> Option<Result<()>> {
+    let wert = |n: &str| args.iter().position(|a| a == n).and_then(|i| args.get(i + 1));
+    if let Some(pid) = wert("--mitschnitt") {
+        // Kindprozess des Stream-Tests: Ergebnis als Datei, weil Fensterprogramme keine Konsole haben.
+        let r = pid.parse().map_err(|_| anyhow!("pid")).and_then(|p| tw::mitschnitt(p, 1800));
+        let j = match r {
+            Ok(a) => json!({"ok": a}),
+            Err(e) => json!({"fehler": e.to_string()}),
+        };
+        return Some(std::fs::write(wert("--nach")?, j.to_string()).map_err(Into::into));
+    }
+    if let Some(nach) = wert("--selbsttest") {
+        let r = selbsttest().unwrap_or_else(|e| json!({"fehler": e.to_string()}));
+        return Some(std::fs::write(nach, serde_json::to_string_pretty(&r).unwrap()).map_err(Into::into));
+    }
+    if args.iter().any(|a| a == "--deinstallieren") {
+        return Some(deinstallieren());
+    }
+    if args.iter().any(|a| a == "--update") {
+        let r = tokio::runtime::Runtime::new().map_err(anyhow::Error::from).and_then(|rt| {
+            rt.block_on(async {
+                let c = holen::client();
+                match neueste(&c).await? {
+                    None => Ok("Du hast schon die neueste Version.".to_string()),
+                    Some(n) => {
+                        crate::an_laufende("beenden").await;
+                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                        einspielen(&c, &n).await?;
+                        Ok(format!("Version {} ist installiert.", n.version))
+                    }
+                }
+            })
+        });
+        match r {
+            Ok(t) => meldung(&t),
+            Err(e) => meldung(&format!("Update hat nicht geklappt:\n{e}")),
+        }
+        let _ = Command::new(start_exe()).spawn();
+        return Some(Ok(()));
+    }
+    None
+}
+
+// ---------- Fenster ----------
+
+pub fn fenster(rt: tokio::runtime::Runtime, r: Result<(Arc<Kern>, String)>, versteckt: bool) -> Result<()> {
+    use tao::event::{Event, WindowEvent};
+    use tao::event_loop::{ControlFlow, EventLoopBuilder};
+    use tao::platform::windows::EventLoopBuilderExtWindows;
+    use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let (k, url) = match r {
+        Ok(x) => x,
+        Err(e) => {
+            meldung(&format!("MorniBoard kann nicht starten:\n{e}"));
+            return Err(e);
+        }
+    };
+    let _drin = rt.enter();
+    let ereignisse = EventLoopBuilder::<Fenster>::with_user_event().with_any_thread(true).build();
+    let proxy = Mutex::new(ereignisse.create_proxy());
+    let _ = k.fenster.set(Box::new(move |f| {
+        let _ = proxy.lock().unwrap().send_event(f);
+    }));
+    geraete_waechter(k.clone());
+    zwischenablage_waechter(k.clone());
+
+    let rgba = include_bytes!("../assets/symbol32.rgba").to_vec();
+    let f = tao::window::WindowBuilder::new()
+        .with_title("MorniBoard")
+        .with_inner_size(tao::dpi::LogicalSize::new(1120.0, 760.0))
+        .with_min_inner_size(tao::dpi::LogicalSize::new(560.0, 480.0))
+        .with_window_icon(tao::window::Icon::from_rgba(rgba.clone(), 32, 32).ok())
+        .with_visible(!versteckt)
+        .build(&ereignisse)?;
+    let mut ctx = wry::WebContext::new(Some(lokal().join("MorniBoard").join("WebView")));
+    let ansicht = wry::WebViewBuilder::new_with_web_context(&mut ctx)
+        .with_url(&url)
+        // Links nach außen gehören in den Browser, nicht ins Soundboard.
+        .with_navigation_handler(|u| {
+            let eigen = u.starts_with("http://127.0.0.1:") || u.starts_with("about:");
+            if !eigen && u.starts_with("https://") {
+                oeffne(&u);
+            }
+            eigen
+        })
+        .with_new_window_req_handler(|u, _| {
+            if u.starts_with("https://") {
+                oeffne(&u);
+            }
+            wry::NewWindowResponse::Deny
+        })
+        .build(&f);
+    // Ohne WebView2 (sehr altes Windows 10) läuft die Oberfläche im Browser.
+    let ansicht = match ansicht {
+        Ok(a) => Some(a),
+        Err(_) => {
+            f.set_visible(false);
+            if !versteckt {
+                oeffne(&url);
+            }
+            None
+        }
+    };
+
+    let menue = Menu::new();
+    let zeigen = MenuItem::new("Öffnen", true, None);
+    let ruhe = MenuItem::new("Alle Sounds stoppen", true, None);
+    let stumm = MenuItem::new("Mikrofon stumm an/aus", true, None);
+    let ende = MenuItem::new("Beenden", true, None);
+    menue.append_items(&[&zeigen, &ruhe, &stumm, &PredefinedMenuItem::separator(), &ende])?;
+    let _tray = TrayIconBuilder::new()
+        .with_menu(Box::new(menue))
+        .with_menu_on_left_click(false)
+        .with_tooltip("MorniBoard")
+        .with_icon(tray_icon::Icon::from_rgba(rgba, 32, 32)?)
+        .build()?;
+
+    let p = ereignisse.create_proxy();
+    let (kk, zid, rid, sid, eid) = (k.clone(), zeigen.id().clone(), ruhe.id().clone(), stumm.id().clone(), ende.id().clone());
+    MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        if e.id == zid {
+            let _ = p.send_event(Fenster::Zeigen);
+        } else if e.id == rid {
+            kk.stopp(None);
+        } else if e.id == sid {
+            kk.stumm(None);
+        } else if e.id == eid {
+            let _ = p.send_event(Fenster::Beenden);
+        }
+    }));
+    let p = ereignisse.create_proxy();
+    TrayIconEvent::set_event_handler(Some(move |e| {
+        if matches!(e, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
+            let _ = p.send_event(Fenster::Zeigen);
+        }
+    }));
+
+    ereignisse.run(move |e, _, fluss| {
+        *fluss = ControlFlow::Wait;
+        match e {
+            Event::UserEvent(Fenster::Zeigen) => {
+                if ansicht.is_some() {
+                    f.set_visible(true);
+                    f.set_minimized(false);
+                    f.set_focus();
+                } else {
+                    oeffne(&url);
+                }
+            }
+            // Schließen heißt verstecken: sonst wäre das Mikrofon in Discord plötzlich weg.
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => f.set_visible(false),
+            Event::UserEvent(Fenster::Beenden) => *fluss = ControlFlow::Exit,
+            Event::LoopDestroyed => {
+                k.sichern();
+                mikro_zurueck(&k);
+            }
+            _ => {}
+        }
+    });
+}
+
+/// Beim Beenden bekommt Windows das echte Mikrofon als Standard zurück.
+fn mikro_zurueck(k: &Kern) {
+    let id = k.bestand.lock().unwrap().einstellungen.echtes_mikro.clone();
+    let _ = std::thread::spawn(move || {
+        tw::com();
+        if !id.is_empty() && tw::standard(true).is_some_and(|g| g.ist_kabel()) {
+            let _ = tw::setze_standard(&id);
+        }
+    })
+    .join();
+}
+
+// ---------- Wächter ----------
+
+/// Prüft jede Sekunde, ob Geräte ein- oder ausgesteckt wurden, und hält das
+/// MorniBoard-Mikrofon als Windows-Standard. So muss in Discord nichts eingestellt werden.
+fn geraete_waechter(k: Arc<Kern>) {
+    std::thread::spawn(move || {
+        tw::com();
+        loop {
+            let _ = geraete_abgleich(&k);
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+}
+
+fn geraete_abgleich(k: &Kern) -> Result<()> {
+    let e = k.bestand.lock().unwrap().einstellungen.clone();
+    let w = tw::waehle(&e.mikro, &e.kopfhoerer, &e.echtes_mikro)?;
+    k.ton.gemeinsam.status(|s| {
+        s.kabel_da = w.ziele.kabel.is_some();
+        if w.ziele.mikro.is_none() {
+            s.mikro.clear();
+        }
+    });
+    if let Some(m) = &w.echtes_mikro {
+        if m.id != e.echtes_mikro {
+            k.bestand.lock().unwrap().einstellungen.echtes_mikro = m.id.clone();
+            k.geaendert();
+        }
+    }
+    k.ton.gemeinsam.setze_ziele(w.ziele);
+    if let (true, Some(kabel)) = (e.eingerichtet, &w.kabel_mikro) {
+        if !tw::standard(true).is_some_and(|g| g.ist_kabel()) {
+            tw::setze_standard(kabel)?;
+        }
+        // Die Kabel-Installation macht sich gern selbst zum Lautsprecher: rückgängig machen.
+        if tw::standard(false).is_some_and(|g| g.ist_kabel()) {
+            if let Some(kopf) = &k.ton.gemeinsam.ziele.lock().unwrap().kopf {
+                tw::setze_standard(kopf)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn zwischenablage_waechter(k: Arc<Kern>) {
+    let rt = tokio::runtime::Handle::current();
+    std::thread::spawn(move || {
+        let mut alt = unsafe { GetClipboardSequenceNumber() };
+        loop {
+            std::thread::sleep(Duration::from_millis(150));
+            let neu = unsafe { GetClipboardSequenceNumber() };
+            if neu == alt {
+                continue;
+            }
+            alt = neu;
+            if !k.bestand.lock().unwrap().einstellungen.zwischenablage {
+                continue;
+            }
+            // Direkt nach dem Kopieren hält der Browser die Ablage manchmal noch fest.
+            let text = (0..5).find_map(|_| {
+                let t = arboard::Clipboard::new().and_then(|mut c| c.get_text()).ok();
+                if t.is_none() {
+                    std::thread::sleep(Duration::from_millis(40));
+                }
+                t
+            });
+            let Some(u) = text.as_deref().and_then(holen::zwischenablage_link) else { continue };
+            let k = k.clone();
+            rt.spawn(async move {
+                k.hinweis("info", "Link erkannt, Sound wird geholt …");
+                match k.import_text(u.as_str()).await {
+                    Ok(w) => k.hinweis("gut", &format!("{} importiert", crate::server::zahl(w["neu"].as_u64().unwrap_or(1)))),
+                    Err(e) => k.hinweis("fehler", &e.to_string()),
+                }
+            });
+        }
+    });
+}
+
+// ---------- Befehle der Oberfläche ----------
+
+pub fn befehl(k: &Arc<Kern>, op: &str) -> Result<Value> {
+    tw::com();
+    match op {
+        "geraete" => {
+            let ohne = |l: Vec<tw::Geraet>| l.into_iter().filter(|g| !g.ist_kabel()).collect::<Vec<_>>();
+            Ok(json!({"mikros": ohne(tw::geraete(true)?), "kopfhoerer": ohne(tw::geraete(false)?)}))
+        }
+        "einrichten" => einrichten(k),
+        "streamdeck" => Ok(json!({"streamdeck": plugin_oeffnen(k)?})),
+        "erweiterung" => {
+            let z = erweiterung_ablegen()?;
+            oeffne(&z.display().to_string());
+            Ok(json!({"ordner": z}))
+        }
+        "schutztest" => schutztest(&k.ton),
+        "update_pruefen" => {
+            let n = tokio::runtime::Handle::current().block_on(neueste(&k.netz))?;
+            Ok(json!({"neu": n.map(|n| n.version)}))
+        }
+        "update_machen" => {
+            let rt = tokio::runtime::Handle::current();
+            let n = rt.block_on(neueste(&k.netz))?.ok_or_else(|| anyhow!("Du hast schon die neueste Version."))?;
+            rt.block_on(einspielen(&k.netz, &n))?;
+            // Kurz warten, damit die neue Version nicht die alte noch als „läuft schon“ erkennt.
+            Command::new("cmd")
+                .args(["/C", "ping -n 3 127.0.0.1 >nul & start \"\"", &format!("{}", start_exe().display())])
+                .creation_flags_(OHNE_FENSTER)
+                .spawn()?;
+            if let Some(f) = k.fenster.get() {
+                f(Fenster::Beenden);
+            }
+            Ok(Value::Null)
+        }
+        _ => bail!("Unbekannter Befehl „{op}“."),
+    }
+}
+
+trait Flags {
+    fn creation_flags_(&mut self, f: u32) -> &mut Self;
+}
+impl Flags for Command {
+    fn creation_flags_(&mut self, f: u32) -> &mut Self {
+        std::os::windows::process::CommandExt::creation_flags(self, f)
+    }
+}
+
+// ---------- Einrichtung ----------
+
+fn einrichten(k: &Arc<Kern>) -> Result<Value> {
+    let schritt = |s: &str, stand: &str| k.melde(json!({"t": "einrichtung", "schritt": s, "stand": stand}));
+    schritt("kopieren", "läuft");
+    installieren()?;
+    let auto = k.bestand.lock().unwrap().einstellungen.autostart;
+    autostart(auto)?;
+    schritt("kopieren", "fertig");
+
+    schritt("kabel", "läuft");
+    let neustart = !kabel_installieren(k)?;
+    schritt("kabel", if neustart { "neustart" } else { "fertig" });
+
+    schritt("mikro", "läuft");
+    k.bestand.lock().unwrap().einstellungen.eingerichtet = true;
+    k.geaendert();
+    // Klappt das Umstellen nicht, läuft der Rest trotzdem; die Oberfläche sagt, was von Hand zu tun ist.
+    let von_hand = !neustart && geraete_abgleich(k).is_err();
+    schritt("mikro", if neustart { "neustart" } else if von_hand { "von Hand" } else { "fertig" });
+
+    schritt("streamdeck", "läuft");
+    let sd = plugin_oeffnen(k)?;
+    schritt("streamdeck", if sd { "fertig" } else { "fehlt" });
+    Ok(json!({"neustart": neustart, "streamdeck": sd, "von_hand": von_hand}))
+}
+
+fn installieren() -> Result<()> {
+    let (ziel, jetzt) = (programm(), std::env::current_exe()?);
+    let ordner = ziel.parent().unwrap();
+    std::fs::create_dir_all(ordner)?;
+    if jetzt != ziel {
+        let neu = ziel.with_extension("neu");
+        std::fs::copy(&jetzt, &neu)?;
+        tausche(&neu)?;
+    }
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_ALL)?;
+        l.SetPath(&HSTRING::from(ziel.as_path()))?;
+        l.SetWorkingDirectory(&HSTRING::from(ordner))?;
+        l.SetDescription(w!("Soundboard mit Stream-Deck-Plugin"))?;
+        let start = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk");
+        l.cast::<IPersistFile>()?.Save(&HSTRING::from(start.as_path()), true)?;
+    }
+    Ok(())
+}
+
+/// Eine laufende .exe lässt sich nicht überschreiben, aber umbenennen.
+fn tausche(neu: &std::path::Path) -> Result<()> {
+    let (ziel, alt) = (programm(), programm().with_extension("alt"));
+    let _ = std::fs::remove_file(&alt);
+    if ziel.exists() {
+        std::fs::rename(&ziel, &alt).context("Die alte Version lässt sich nicht ersetzen")?;
+    }
+    if let Err(e) = std::fs::rename(neu, &ziel) {
+        let _ = std::fs::rename(&alt, &ziel);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+pub fn autostart(an: bool) -> Result<()> {
+    unsafe {
+        let mut h = HKEY::default();
+        RegCreateKeyExW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Run"), None, None, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut h, None).ok()?;
+        let r = if an {
+            let t: Vec<u8> = format!("\"{}\" --hintergrund\0", start_exe().display()).encode_utf16().flat_map(u16::to_le_bytes).collect();
+            RegSetValueExW(h, w!("MorniBoard"), None, REG_SZ, Some(&t)).ok()
+        } else {
+            let _ = RegDeleteValueW(h, w!("MorniBoard"));
+            Ok(())
+        };
+        let _ = RegCloseKey(h);
+        r?;
+    }
+    Ok(())
+}
+
+fn kabel_da() -> bool {
+    let da = |a| tw::geraete(a).is_ok_and(|l| l.iter().any(|g| g.ist_kabel()));
+    da(true) && da(false)
+}
+
+/// Lädt VB-CABLE vom Hersteller, prüft die Datei und installiert still.
+/// Gibt false zurück, wenn Windows erst neu gestartet werden muss.
+fn kabel_installieren(k: &Arc<Kern>) -> Result<bool> {
+    if kabel_da() {
+        return Ok(true);
+    }
+    let vorher = (tw::standard(true), tw::standard(false));
+    let zip = tokio::runtime::Handle::current().block_on(holen::datei(&k.netz, KABEL_URL)).context("VB-CABLE lässt sich nicht herunterladen")?;
+    if hex(&zip) != KABEL_SHA {
+        bail!("Der Hersteller hat VB-CABLE geändert, die Datei passt nicht mehr zur geprüften Fassung. Bitte MorniBoard aktualisieren.");
+    }
+    let ziel = std::env::temp_dir().join(format!("MorniBoard-Kabel-{}", bestand::neue_id()));
+    zip::ZipArchive::new(std::io::Cursor::new(zip))?.extract(&ziel)?;
+    let setup = ziel.join(if cfg!(target_pointer_width = "64") { "VBCABLE_Setup_x64.exe" } else { "VBCABLE_Setup.exe" });
+    let gestartet = als_admin(&setup, "-i -h");
+    let ende = Instant::now() + Duration::from_secs(25);
+    while gestartet.is_ok() && !kabel_da() && Instant::now() < ende {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let _ = std::fs::remove_dir_all(&ziel);
+    gestartet?;
+    if let Some(m) = vorher.0 {
+        k.bestand.lock().unwrap().einstellungen.echtes_mikro = m.id.clone();
+        let _ = tw::setze_standard(&m.id);
+    }
+    if let Some(l) = vorher.1 {
+        let _ = tw::setze_standard(&l.id);
+    }
+    Ok(kabel_da())
+}
+
+fn als_admin(exe: &std::path::Path, args: &str) -> Result<u32> {
+    let (datei, args, ordner) = (HSTRING::from(exe), HSTRING::from(args), HSTRING::from(exe.parent().unwrap()));
+    let mut i = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        hwnd: HWND::default(),
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(datei.as_ptr()),
+        lpParameters: PCWSTR(args.as_ptr()),
+        lpDirectory: PCWSTR(ordner.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    unsafe {
+        ShellExecuteExW(&mut i).map_err(|_| anyhow!("Windows braucht einmal dein „Ja“, damit das virtuelle Mikrofon installiert werden kann."))?;
+        WaitForSingleObject(i.hProcess, 120_000);
+        let mut code = 0;
+        GetExitCodeProcess(i.hProcess, &mut code)?;
+        let _ = CloseHandle(i.hProcess);
+        Ok(code)
+    }
+}
+
+/// Öffnet das Plugin-Paket; das Stream-Deck-Programm fragt einmal nach und installiert es.
+fn plugin_oeffnen(k: &Kern) -> Result<bool> {
+    let da = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Elgato\StreamDeck").exists();
+    if !da {
+        return Ok(false);
+    }
+    let p = std::env::temp_dir().join("com.morni.morniboard.streamDeckPlugin");
+    std::fs::write(&p, PLUGIN)?;
+    oeffne(&p.display().to_string());
+    k.bestand.lock().unwrap().einstellungen.plugin_version = env!("CARGO_PKG_VERSION").into();
+    k.geaendert();
+    Ok(true)
+}
+
+fn erweiterung_ablegen() -> Result<PathBuf> {
+    let z = lokal().join("MorniBoard").join("Browser-Erweiterung");
+    std::fs::create_dir_all(&z)?;
+    ERWEITERUNG.extract(&z)?;
+    Ok(z)
+}
+
+fn deinstallieren() -> Result<()> {
+    if let Ok(rt) = tokio::runtime::Runtime::new() {
+        rt.block_on(crate::an_laufende("beenden"));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    autostart(false)?;
+    let _ = std::fs::remove_file(PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk"));
+    tw::com();
+    let b = bestand::Bestand::laden(bestand::daten_ordner())?;
+    if tw::standard(true).is_some_and(|g| g.ist_kabel()) && !b.einstellungen.echtes_mikro.is_empty() {
+        let _ = tw::setze_standard(&b.einstellungen.echtes_mikro);
+    }
+    let _ = std::fs::rename(programm(), std::env::temp_dir().join(format!("MorniBoard-{}.alt", bestand::neue_id())));
+    meldung("MorniBoard ist entfernt, dein Mikrofon ist wieder normal eingestellt.\n\nDeine Sounds liegen noch in %APPDATA%\\MorniBoard. Das virtuelle Kabel (VB-CABLE) entfernst du bei Bedarf in den Windows-Einstellungen unter Apps.");
+    Ok(())
+}
+
+// ---------- Stream-Schutz-Test ----------
+
+/// Für Tests auf echtem Windows: misst Geräte, Verzögerung bis zum virtuellen Mikrofon und den Stream-Schutz.
+fn selbsttest() -> Result<Value> {
+    tw::com();
+    let erstes = |a| -> Result<Option<String>> { Ok(tw::geraete(a)?.into_iter().find(|g| !g.ist_kabel()).map(|g| g.id)) };
+    let alle = json!({"aufnahme": tw::geraete(true)?, "wiedergabe": tw::geraete(false)?});
+    let ton = crate::ton::Tonwerk::starten();
+    let mut z = tw::waehle(&erstes(true)?.unwrap_or_default(), &erstes(false)?.unwrap_or_default(), "")?.ziele;
+    if z.kopf.is_none() {
+        z.kopf = erstes(false)?;
+    }
+    ton.gemeinsam.setze_ziele(z);
+    std::thread::sleep(Duration::from_millis(1500));
+    let mut ms = Vec::new();
+    for _ in 0..5 {
+        let treffer = Arc::new(Mutex::new(None));
+        let t2 = treffer.clone();
+        let h = std::thread::spawn(move || tw::hoere_kabel(1200, t2));
+        std::thread::sleep(Duration::from_millis(600));
+        let start = Instant::now();
+        ton.nur_kabel(Befehl::Ton { hz: 1000.0, ms: 100, amp: 0.2 });
+        h.join().map_err(|_| anyhow!("Hörtest abgestürzt"))??;
+        let t: Option<Instant> = *treffer.lock().unwrap();
+        ms.push(t.map(|t| if t < start { -1.0 } else { (t - start).as_secs_f64() * 1000.0 }));
+    }
+    let puffer = ton.regler.puffer_us.load(std::sync::atomic::Ordering::Relaxed);
+    let status = serde_json::to_value(&*ton.gemeinsam.status.lock().unwrap())?;
+    let schutz = schutztest(&ton).unwrap_or_else(|e| json!({"fehler": e.to_string()}));
+    Ok(json!({"geraete": alle, "status": status, "kabel_ms": ms, "mikro_puffer_ms": puffer as f32 / 1000.0, "schutz": schutz}))
+}
+
+/// Spielt drei leise Prüftöne und schneidet das eigene Programm so mit, wie Discord es tut.
+fn schutztest(ton: &crate::ton::Tonwerk) -> Result<Value> {
+    let nach = std::env::temp_dir().join(format!("morniboard-test-{}.json", bestand::neue_id()));
+    let mut kind = Command::new(std::env::current_exe()?)
+        .args(["--mitschnitt", &std::process::id().to_string(), "--nach"])
+        .arg(&nach)
+        .creation_flags_(OHNE_FENSTER)
+        .spawn()?;
+    std::thread::sleep(Duration::from_millis(500));
+    let kopf = ton.gemeinsam.ziele.lock().unwrap().kopf.clone().ok_or_else(|| anyhow!("Kein Kopfhörer gefunden."))?;
+    let kontrolle = std::thread::spawn(move || {
+        tw::com();
+        tw::kontrollton(&kopf, 900)
+    });
+    ton.nur_kabel(Befehl::Ton { hz: tw::HZ[1], ms: 900, amp: 0.01 });
+    ton.nur_kopf(Befehl::Ton { hz: tw::HZ[2], ms: 900, amp: 0.01 });
+    let _ = kontrolle.join();
+    kind.wait()?;
+    let t = std::fs::read_to_string(&nach).context("Der Test hat kein Ergebnis geliefert")?;
+    let _ = std::fs::remove_file(&nach);
+    let v: Value = serde_json::from_str(&t)?;
+    let Some(a) = v["ok"].as_array() else {
+        bail!("Auf diesem Windows lässt sich der Mitschnitt nicht prüfen ({}).", v["fehler"].as_str().unwrap_or("?"));
+    };
+    let a: Vec<f64> = a.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+    Ok(json!({"gueltig": a[0] > 0.003, "mikro_dicht": a[1] < 0.0008, "sounds_dicht": a[2] < 0.0008, "werte": a}))
+}
+
+// ---------- Update ----------
+
+struct Neu {
+    version: String,
+    exe: String,
+    sha: String,
+}
+
+fn hex(d: &[u8]) -> String {
+    Sha256::digest(d).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+async fn neueste(c: &reqwest::Client) -> Result<Option<Neu>> {
+    let a = c.get(format!("https://api.github.com/repos/{}/releases/latest", REPO.trim())).send().await.map_err(|_| anyhow!("GitHub ist gerade nicht erreichbar."))?;
+    if a.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    let v: Value = serde_json::from_str(&a.error_for_status()?.text().await?)?;
+    let version = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
+    let zahlen = |s: &str| s.split('.').map(|x| x.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+    if zahlen(&version) <= zahlen(env!("CARGO_PKG_VERSION")) {
+        return Ok(None);
+    }
+    let datei = |n: &str| {
+        let l = v["assets"].as_array()?;
+        l.iter().find(|a| a["name"] == n)?["browser_download_url"].as_str().map(String::from)
+    };
+    match (datei("MorniBoard.exe"), datei("MorniBoard.exe.sha256")) {
+        (Some(exe), Some(sha)) => Ok(Some(Neu { version, exe, sha })),
+        _ => bail!("Die neue Version ist noch nicht vollständig hochgeladen."),
+    }
+}
+
+async fn einspielen(c: &reqwest::Client, n: &Neu) -> Result<()> {
+    let soll = String::from_utf8(holen::datei(c, &n.sha).await?)?;
+    let exe = holen::datei(c, &n.exe).await?;
+    if soll.split_whitespace().next() != Some(hex(&exe).as_str()) {
+        bail!("Der Download ist beschädigt, bitte noch einmal versuchen.");
+    }
+    std::fs::create_dir_all(programm().parent().unwrap())?;
+    let neu = programm().with_extension("neu");
+    std::fs::write(&neu, exe)?;
+    tausche(&neu)
+}

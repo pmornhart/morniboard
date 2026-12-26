@@ -1,0 +1,59 @@
+MORNIBOARD - KURZANLEITUNG
+==========================
+
+1. EINRICHTEN (einmal, dauert etwa eine Minute)
+   - MorniBoard.exe doppelklicken.
+     Meldet Windows "Der Computer wurde durch Windows geschützt":
+     "Weitere Informationen", dann "Trotzdem ausführen".
+     (Das Programm hat kein gekauftes Zertifikat.)
+   - "Jetzt einrichten" klicken und die Windows-Frage mit "Ja" bestätigen.
+   - Fragt das Stream-Deck-Programm nach dem Plugin: "Installieren".
+   - Voicemod vorher beenden und aus dem Autostart nehmen.
+
+2. DISCORD (einmal)
+   Einstellungen > Sprache & Video:
+   - Eingabegerät: Default
+   - Rauschunterdrückung: Keine
+     (sonst filtert Discord deine Sounds als Störgeräusch weg)
+   Willst du trotzdem einen Rauschfilter für deine Stimme, schalte ihn
+   in MorniBoard unter Einstellungen ein.
+   Nutzt du Push-to-Talk, sind Sounds nur zu hören, solange du drückst.
+
+3. SOUNDS HOLEN (such dir einen Weg aus)
+   - Link auf myinstants.com kopieren. Fertig, der Sound ist drin.
+     Ein leises Pling in deinem Kopfhörer bestätigt es.
+   - Link einer ganzen Seite kopieren (Kategorie, Suche, Trends):
+     alle Sounds landen in einem eigenen Board.
+   - Oben im MorniBoard ein Wort eintippen, dann Sound anklicken.
+   - Knopf auf der Website: Einstellungen > Knopf auf MyInstants >
+     Ordner öffnen. Im Browser chrome://extensions öffnen (Edge:
+     edge://extensions), Entwicklermodus an, "Entpackte Erweiterung
+     laden", diesen Ordner wählen. Profile und Favoriten gehen nur so,
+     weil MyInstants sie für Programme sperrt.
+   - Eigene Dateien (MP3, WAV, OGG, FLAC, M4A) ins Fenster ziehen.
+
+4. STREAM DECK
+   - "Board-Platz" auf so viele Tasten ziehen, wie du willst.
+     Sie füllen sich von selbst mit den Sounds deines Boards.
+   - "Blättern" zeigt die nächsten Sounds und das nächste Board.
+   - "Bestimmter Sound" spielt immer denselben Sound.
+   - "Alles stoppen" und "Mikro stumm" gibt es auch.
+
+5. DISCORD-STREAM PRÜFEN
+   Einstellungen > Discord-Stream > Stream testen.
+   MorniBoard schneidet sich dabei selbst so mit, wie Discord es tut,
+   und sagt dir, ob deine Stimme im Stream doppelt zu hören wäre.
+
+GUT ZU WISSEN
+   - Fenster schließen beendet MorniBoard nicht, es läuft neben der Uhr
+     weiter. Richtig beenden: Rechtsklick auf das Symbol, "Beenden".
+     Dann bekommt Windows dein echtes Mikrofon zurück.
+   - Update: Update.bat oder in den Einstellungen. Sounds bleiben.
+   - Entfernen: Deinstallieren.bat.
+   - Deine Sounds liegen in %APPDATA%\MorniBoard.
+
+Das virtuelle Mikrofon ist VB-CABLE von VB-Audio (vb-cable.com).
+VB-CABLE ist Donationware, jede Spende ist willkommen.
+Sounds: Powered by Myinstants. MorniBoard gehört nicht zu MyInstants.
+
+Verfasst mit Claude 🤖

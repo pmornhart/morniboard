@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>MorniBoard</title>
+<link rel="stylesheet" href="/ui/stil.css">
+</head>
+<body>
+<header>
+  <form id="eingabe">
+    <label for="feld" class="nur-vorleser">Link einfügen oder Sound suchen</label>
+    <input id="feld" type="text" autocomplete="off" spellcheck="false" placeholder="Link einfügen oder Sound suchen">
+    <button type="submit" id="los">Suchen</button>
+  </form>
+  <button type="button" class="leise" id="datei-knopf">Datei wählen</button>
+  <input type="file" id="datei" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" multiple hidden>
+  <button type="button" class="leise" id="zahnrad">Einstellungen</button>
+</header>
+
+<nav id="boards" aria-label="Boards"></nav>
+
+<main>
+  <section id="flaeche" aria-label="Sounds"></section>
+  <aside id="fund" hidden aria-label="Suche auf MyInstants">
+    <div class="kopf"><h2 id="fund-titel">Suche</h2><button type="button" class="leise" id="fund-zu">Schließen</button></div>
+    <div id="fund-liste"></div>
+    <div class="fuss"><button type="button" id="fund-alle">Alle als Board übernehmen</button><button type="button" class="leise" id="fund-mehr">Mehr laden</button></div>
+    <p class="quelle">Powered by Myinstants</p>
+  </aside>
+</main>
+
+<footer>
+  <button type="button" id="mikro" aria-pressed="false">Mikro an</button>
+  <div class="messer" title="Was die anderen hören"><i id="pegel"></i></div>
+  <label class="regler">Für andere<input type="range" id="laut_andere" min="0" max="1" step="0.01"></label>
+  <label class="regler">Für mich<input type="range" id="laut_ich" min="0" max="1" step="0.01"></label>
+  <span id="stand"></span>
+  <button type="button" id="stopp">Alles stopp</button>
+</footer>
+
+<dialog id="d-einrichten">
+  <h2>Einmal klicken, dann läuft alles</h2>
+  <p>MorniBoard legt ein eigenes Mikrofon an und stellt es für Discord, Spiele und alle anderen Programme ein. Windows fragt dabei einmal nach deiner Erlaubnis.</p>
+  <ol id="schritte">
+    <li data-s="kopieren">MorniBoard installieren</li>
+    <li data-s="kabel">Virtuelles Mikrofon einrichten</li>
+    <li data-s="mikro">Mikrofon einstellen</li>
+    <li data-s="streamdeck">Stream-Deck-Plugin installieren</li>
+  </ol>
+  <p id="einrichten-fehler" class="fehler" hidden></p>
+  <div id="danach" hidden>
+    <h3>Eine Sache noch in Discord</h3>
+    <p>Discord hält Sounds für Störgeräusche und filtert sie weg. Stell unter Einstellungen, Sprache &amp; Video die <b>Rauschunterdrückung</b> auf „Keine“ und lass das Eingabegerät auf <b>Default</b>. Den Rauschfilter für deine Stimme übernimmt MorniBoard, wenn du ihn einschaltest.</p>
+  </div>
+  <div class="knoepfe"><button type="button" id="einrichten-los">Jetzt einrichten</button><button type="button" class="leise" id="einrichten-zu">Später</button></div>
+  <p class="klein">Das virtuelle Mikrofon ist <a href="https://vb-cable.com" target="_blank">VB-CABLE von VB-Audio</a>. VB-CABLE ist Donationware, jede Spende ist willkommen.</p>
+</dialog>
+
+<dialog id="d-einstellungen">
+  <h2>Einstellungen</h2>
+  <div class="zeilen">
+    <label for="mikro-wahl">Mein Mikrofon</label><select id="mikro-wahl"></select>
+    <label for="kopf-wahl">Mein Kopfhörer</label><select id="kopf-wahl"></select>
+    <label for="nochmal">Taste nochmal drücken</label>
+    <select id="nochmal"><option value="neustart">Sound von vorn</option><option value="stopp">Sound stoppen</option><option value="zusammen">Übereinander spielen</option></select>
+    <label for="zwischenablage">Kopierte MyInstants-Links sofort importieren</label><input type="checkbox" id="zwischenablage" class="schalter">
+    <label for="rauschfilter">Rauschfilter für meine Stimme</label><input type="checkbox" id="rauschfilter" class="schalter">
+    <label for="autostart">Mit Windows starten</label><input type="checkbox" id="autostart" class="schalter">
+  </div>
+  <div class="aktionen">
+    <div><b>Discord-Stream</b><span id="test-text">Prüfen, ob deine Stimme nicht doppelt im Stream landet.</span><button type="button" class="leise" id="test">Stream testen</button></div>
+    <div><b>Stream Deck</b><span>Plugin installieren oder erneuern.</span><button type="button" class="leise" id="sd">Installieren</button></div>
+    <div><b>Knopf auf MyInstants</b><span>Ordner öffnen, dann im Browser auf der Erweiterungsseite den Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen.</span><button type="button" class="leise" id="erw">Ordner öffnen</button></div>
+    <div><b>Version <span id="version"></span></b><span id="update-text">Nach einer neuen Version suchen.</span><button type="button" class="leise" id="update">Suchen</button></div>
+  </div>
+  <div class="knoepfe"><button type="button" id="ein-zu">Fertig</button><button type="button" class="leise" id="neu-einrichten">Neu einrichten</button></div>
+</dialog>
+
+<dialog id="d-sound">
+  <h2>Sound bearbeiten</h2>
+  <form id="f-sound" method="dialog">
+    <div class="zeilen">
+      <label for="s-name">Name</label><input type="text" id="s-name" maxlength="60">
+      <label for="s-farbe">Farbe</label><input type="color" id="s-farbe">
+      <label for="s-laut">Lautstärke</label><input type="range" id="s-laut" min="0" max="2" step="0.05">
+    </div>
+    <div class="knoepfe"><button type="submit">Speichern</button><button type="button" class="leise" id="s-zu">Abbrechen</button><button type="button" class="weg" id="s-weg">Vom Board entfernen</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-board">
+  <h2 id="b-titel">Board</h2>
+  <form id="f-board" method="dialog">
+    <div class="zeilen"><label for="b-name">Name</label><input type="text" id="b-name" maxlength="60"></div>
+    <div class="knoepfe"><button type="submit">Speichern</button><button type="button" class="leise" id="b-zu">Abbrechen</button><button type="button" class="weg" id="b-weg">Board löschen</button></div>
+  </form>
+</dialog>
+
+<div id="hinweise" role="status" aria-live="polite"></div>
+<div id="ablage" hidden>Loslassen, dann ist der Sound drin</div>
+<script src="/ui/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head><body>
+<label for="w">Richtung</label><select id="w"><option value="weiter">Weiter</option><option value="zurueck">Zurück</option></select>
+<p>Zeigt die nächsten Sounds auf den Board-Plätzen. Sind keine mehr da, kommt das nächste Board.</p>
+<script src="pi.js"></script><script>
+window.zeigen = () => { wahl.value = einst.richtung || 'weiter'; };
+wahl.onchange = () => speichern({ richtung: wahl.value });
+</script></body></html>
