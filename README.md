@@ -23,8 +23,10 @@
 ## Installieren
 
 1. `MorniBoard.exe` aus den [Releases](../../releases/latest) laden. Mehr braucht es nicht, Plugin und Browser-Erweiterung stecken mit drin.
-2. Starten und „Jetzt einrichten“ klicken.
+2. Starten und „Jetzt einrichten“ klicken. Danach liegt MorniBoard als Symbol auf dem Desktop.
 3. In Discord unter „Sprache & Video“ die Rauschunterdrückung auf „Keine“ stellen, sonst filtert Discord die Sounds weg.
+
+Prüfen geht mit „Mich selbst hören“ in den Einstellungen: drei Sekunden reden, dann hörst du dich so, wie Discord dich hört.
 
 Windows warnt beim ersten Start, weil das Programm kein gekauftes Zertifikat hat: „Weitere Informationen“, dann „Trotzdem ausführen“.
 

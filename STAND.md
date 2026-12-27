@@ -1,4 +1,4 @@
-# Stand: 27.12.2026, Version 1.1.0
+# Stand: 27.12.2026, Version 1.1.1
 
 Fertig: App, Stream-Deck-Plugin, Browser-Erweiterung, Einrichtung, Update, Doku, Schutz für SteelSeries Sonar.
 
@@ -10,8 +10,12 @@ Von Philip am 27.12.2026 bestätigt: Mit echtem Sonar ist er im Discord-Stream n
 
 Ausgeliefert wird nur `MorniBoard.exe` (Philips Wunsch): Anleitung, Plugin, Erweiterung, Update und Entfernen stecken im Programm. Eine neu heruntergeladene .exe löst die installierte ältere Version beim Doppelklick ab (`ersetzt_alte`, unter Wine geprüft). Das Update prüft die Datei gegen die Prüfsumme, die GitHub im Release selbst angibt (`digest`).
 
-Release v1.1.0 ist seit 27.12.2026 draußen, die Datei ist geprüft. Das Update von einer älteren Version gegen dieses Release klappt (unter Wine).
+Release v1.1.0 (27.12.2026) hatte bei Philip Probleme: nicht zu hören, Einrichten kam immer wieder, kein Desktop-Symbol. Auf echtem Windows nachgestellt und in 1.1.1 behoben: Nach einem Absturz oder harten Beenden blieb das Kabel Standardmikrofon (jetzt stellt ein Helfer `--waechter` zurück), Kopfhörer blieben still, wenn nur virtuelle Ausgabegeräte da sind, Desktop-Symbol fehlte. Aus dem Code, dort nicht nachgestellt: Die Oberfläche urteilte vor der ersten Geräteprüfung über „nicht eingerichtet“ (jetzt `geprueft`).
 
-Offen: Rückmeldung zum echten Stream Deck.
+Neu dazu: „Mich selbst hören“ (nimmt auf, was Discord hört), rotes Warnband, Bericht kopieren (`protokoll.txt`), Erkennung, wenn Discord auf ein anderes Mikrofon hört oder ein Programm das Standardmikrofon ständig umstellt.
+
+`tests/alltag.mjs` geht in GitHub Actions auf Windows ohne VB-CABLE den Weg eines Nutzers. Vor jedem Release muss der Job `alltag (neu)` grün sein.
+
+Offen: Rückmeldung von Philips PC zu 1.1.1, echtes Stream Deck.
 
 Sonar: `ton_win.rs`, `sonar_schutz` schaltet Discord-Sitzungen auf den Wiedergabegeräten „SteelSeries Sonar - Microphone“ und „- Stream“ stumm. Ist Sonar der Standard-Lautsprecher, spielt MorniBoard direkt auf den Kopfhörer, den Sonar benutzt.

@@ -284,7 +284,8 @@ fn geraete_waechter(k: Arc<Kern>) {
             let eingerichtet = k.bestand.lock().unwrap().einstellungen.eingerichtet;
             k.ton.gemeinsam.status(|s| {
                 // Nach dem Hochfahren tauchen Tongeräte oft erst nach einigen Sekunden auf.
-                s.geprueft |= s.kabel_da || !eingerichtet || beginn.elapsed() > Duration::from_secs(20);
+                let bereit = s.kabel_da && !s.mikro.is_empty() && !s.kopfhoerer.is_empty();
+                s.geprueft |= bereit || !eingerichtet || beginn.elapsed() > Duration::from_secs(20);
             });
             let st = serde_json::to_string(&*k.ton.gemeinsam.status.lock().unwrap()).unwrap_or_default();
             let neu = format!("{st} Abgleich: {:?}", r.err().map(|e| e.to_string()));
@@ -304,6 +305,9 @@ fn geraete_abgleich(k: &Kern) -> Result<()> {
         s.kabel_da = w.ziele.kabel.is_some();
         if w.ziele.mikro.is_none() {
             s.mikro.clear();
+        }
+        if w.ziele.kopf.is_none() {
+            s.kopfhoerer.clear();
         }
     });
     if let Some(m) = &w.echtes_mikro {
@@ -326,8 +330,22 @@ fn geraete_abgleich(k: &Kern) -> Result<()> {
         s.discord_falsch = falsch;
     });
     if let (true, Some(kabel)) = (e.eingerichtet, &w.kabel_mikro) {
-        if !tw::standard(true).is_some_and(|g| g.ist_kabel()) {
-            tw::setze_standard(kabel)?;
+        let std = tw::standard(true);
+        if !std.as_ref().is_some_and(|g| g.ist_kabel()) {
+            let name = std.map(|g| g.name).unwrap_or_default();
+            // Mehr als fünfmal in einer Minute: nicht mitstreiten, sonst reißt der Ton in Discord dauernd ab.
+            static WANN: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+            let mut w = WANN.lock().unwrap();
+            w.retain(|t| t.elapsed() < Duration::from_secs(60));
+            let streit = w.len() >= 5;
+            k.ton.gemeinsam.status(|s| s.streit = if streit { name.clone() } else { String::new() });
+            if !streit {
+                w.push(Instant::now());
+                bestand::protokoll(&format!("Standardmikrofon war „{name}“, stelle es auf das Kabel"));
+                tw::setze_standard(kabel)?;
+            }
+        } else {
+            k.ton.gemeinsam.status(|s| s.streit.clear());
         }
         // Die Kabel-Installation macht sich gern selbst zum Lautsprecher: rückgängig machen.
         if tw::standard(false).is_some_and(|g| g.ist_kabel()) {

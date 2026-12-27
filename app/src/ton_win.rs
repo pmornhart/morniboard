@@ -128,9 +128,13 @@ pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str, fest: bool) 
     let (ein, aus) = (geraete(true)?, geraete(false)?);
     let such = |l: &[Geraet], id: &str| l.iter().find(|g| g.id == id).cloned();
     let auto = |std: Option<Geraet>, l: &[Geraet], gemerkt: &str| {
-        std.filter(|g| !g.ist_virtuell())
+        std.clone()
+            .filter(|g| !g.ist_virtuell())
             .or_else(|| such(l, gemerkt))
             .or_else(|| l.iter().find(|g| !g.ist_virtuell()).cloned())
+            // Lieber ein anderes virtuelles Gerät als gar keins: Stille ohne Grund versteht niemand.
+            .or_else(|| std.filter(|g| !g.ist_kabel()))
+            .or_else(|| l.iter().find(|g| !g.ist_kabel()).cloned())
     };
     let mikro = such(&ein, wunsch_mikro).or_else(|| such(&ein, gemerkt).filter(|g| fest && !g.ist_virtuell())).or_else(|| auto(standard(true), &ein, gemerkt));
     // Ist Sonar der Standard-Lautsprecher, würde Sonar die Sounds ein zweites Mal ausgeben, und zwar

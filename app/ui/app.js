@@ -93,6 +93,8 @@ function stand() {
     : !t.mikro ? 'Kein Mikrofon gefunden'
     : t.fehler_mikro ? 'Dein Mikrofon lässt sich nicht öffnen'
     : t.fehler_kabel ? 'Das virtuelle Mikrofon lässt sich nicht öffnen'
+    : !t.kopfhoerer || t.fehler_kopf ? 'Dein Kopfhörer lässt sich nicht öffnen, du hörst die Sounds nicht. Wähle ihn in den Einstellungen aus.'
+    : t.streit ? `Ein anderes Programm stellt dein Mikrofon ständig auf „${t.streit}“ um. Wähle in Discord unter Sprache & Video als Eingabegerät „CABLE Output“.`
     : t.discord_falsch ? `Discord hört gerade auf „${t.discord_falsch}“. Stell in Discord unter Sprache & Video das Eingabegerät auf „Default“.`
     : still > 125 && !z.stumm ? 'Von deinem Mikrofon kommt kein Ton. Ist es stumm oder das falsche?'
     : t.schutz === 'offen' ? 'Stream-Schutz fehlt, bitte Stream testen' : '';

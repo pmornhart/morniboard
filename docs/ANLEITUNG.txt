@@ -55,7 +55,17 @@ MORNIBOARD - KURZANLEITUNG
      Zuschauer nicht doppelt hören. Deine Freunde im Anruf hören dich
      normal weiter. Abschalten geht in den Einstellungen.
 
+WENN ETWAS NICHT KLAPPT
+   - Einstellungen > Mich selbst hören: drei Sekunden reden, danach
+     hörst du dich so, wie Discord dich hört. Hörst du nichts, stimmt
+     Einstellungen > Mein Mikrofon nicht.
+   - Ein rotes Band oben im Fenster sagt, was fehlt, zum Beispiel wenn
+     Discord auf ein anderes Mikrofon hört.
+   - Einstellungen > Es klappt etwas nicht? > Kopieren: Bericht über
+     Tongeräte und Fehler zum Weiterschicken.
+
 GUT ZU WISSEN
+   - MorniBoard öffnest du mit dem Symbol auf dem Desktop.
    - Fenster schließen beendet MorniBoard nicht, es läuft neben der Uhr
      weiter. Richtig beenden: Rechtsklick auf das Symbol, "Beenden".
      Dann bekommt Windows dein echtes Mikrofon zurück.

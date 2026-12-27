@@ -68,8 +68,9 @@ bild("einstellungen.png", "Alles auf einen Blick", 12)
 d.add_heading("Wenn etwas nicht klappt", 1)
 tabelle(("Problem", "Lösung"),
         ("Andere hören keine Sounds", "Discord: Rauschunterdrückung auf „Keine“, Eingabegerät „Default“. Bei Push-to-Talk die Taste halten."),
-        ("Andere hören mich nicht", "Läuft MorniBoard neben der Uhr? Steht unten „Mikro an“? In den Einstellungen das richtige Mikrofon wählen."),
+        ("Andere hören mich nicht", "Einstellungen, „Mich selbst hören“: Hörst du dich dort, liegt es an Discord (Eingabegerät „Default“). Sonst: Läuft MorniBoard neben der Uhr? Steht unten „Mikro an“? In den Einstellungen das richtige Mikrofon wählen."),
         ("„Noch nicht eingerichtet“ bleibt stehen", "Windows einmal neu starten, dann „Neu einrichten“."),
+        ("Etwas anderes", "Einstellungen, „Es klappt etwas nicht?“, „Kopieren“: Bericht zum Weiterschicken."),
         ("Seite lässt sich nicht importieren", "Profile und Favoriten sperrt MyInstants für Programme. Den Browser-Knopf nehmen."),
         ("Stream-Test meldet doppelte Stimme", "Andere Programme schließen, die „CABLE Input“ benutzen, und MorniBoard neu starten."), breiten=(5.4, 11.2))
 d.add_heading("Update und Entfernen", 1)

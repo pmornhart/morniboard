@@ -13,6 +13,8 @@ pub struct Status {
     pub geprueft: bool,
     /// Mikrofon, auf das Discord gerade hört, falls es nicht das von MorniBoard ist.
     pub discord_falsch: String,
+    /// Ein anderes Programm stellt das Windows-Standardmikrofon ständig um: dessen Gerät.
+    pub streit: String,
     pub kabel_da: bool,
     pub mikro: String,
     pub kopfhoerer: String,
