@@ -72,6 +72,10 @@ pub fn sonderstart(args: &[String]) -> Option<Result<()>> {
         };
         return Some(std::fs::write(wert("--nach")?, j.to_string()).map_err(Into::into));
     }
+    if let Some(hoere) = wert("--probe") {
+        let r = tw::probe(wert("--spiele").map_or("(nichts)", |s| s), hoere, 1500).unwrap_or_else(|e| json!({"fehler": e.to_string()}));
+        return Some(std::fs::write(wert("--nach")?, r.to_string()).map_err(Into::into));
+    }
     if let Some(nach) = wert("--selbsttest") {
         let r = selbsttest().unwrap_or_else(|e| json!({"fehler": e.to_string()}));
         return Some(std::fs::write(nach, serde_json::to_string_pretty(&r).unwrap()).map_err(Into::into));

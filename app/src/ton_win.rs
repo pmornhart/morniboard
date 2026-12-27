@@ -630,6 +630,56 @@ fn goertzel(x: &[f32], hz: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
+/// Hört ein Aufnahmegerät ab, so wie Discord es tut, und gibt den linken Kanal zurück.
+pub fn hoere(id: &str, ms: u64) -> Result<Vec<f32>> {
+    com();
+    unsafe {
+        let c = client(id)?;
+        let f = format(Art::F32, 2, RATE);
+        c.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, 2_000_000, 0, wfx(&f), None)?;
+        let cap: IAudioCaptureClient = c.GetService()?;
+        c.Start()?;
+        let (ende, mut x) = (Instant::now() + Duration::from_millis(ms), Vec::new());
+        while Instant::now() < ende {
+            std::thread::sleep(Duration::from_millis(10));
+            while cap.GetNextPacketSize()? > 0 {
+                let (mut p, mut n, mut fl) = (std::ptr::null_mut(), 0, 0);
+                cap.GetBuffer(&mut p, &mut n, &mut fl, None, None)?;
+                let still = fl & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0;
+                let s = std::slice::from_raw_parts(p as *const f32, n as usize * 2);
+                x.extend(s.iter().step_by(2).map(|v| if still { 0.0 } else { *v }));
+                cap.ReleaseBuffer(n)?;
+            }
+        }
+        let _ = c.Stop();
+        Ok(x)
+    }
+}
+
+/// Für den Test auf echtem Windows: spielt einen Ton in ein Gerät und hört ein anderes ab.
+pub fn probe(spiele: &str, hoere_an: &str, ms: u64) -> Result<serde_json::Value> {
+    com();
+    let ziel = if hoere_an == "standard" { standard(true) } else { geraete(true)?.into_iter().find(|g| g.name.contains(hoere_an)) }
+        .ok_or_else(|| anyhow!("Aufnahmegerät fehlt"))?;
+    let quelle = geraete(false)?.into_iter().find(|g| g.name.contains(spiele));
+    let ton = quelle.map(|g| {
+        std::thread::spawn(move || {
+            com();
+            kontrollton(&g.id, ms + 600)
+        })
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    let x = hoere(&ziel.id, ms)?;
+    if let Some(t) = ton {
+        t.join().map_err(|_| anyhow!("Ton abgestürzt"))??;
+    }
+    let std = |a| standard(a).map(|g| g.name).unwrap_or_default();
+    Ok(serde_json::json!({
+        "geraet": ziel.name, "ton": goertzel(&x, HZ[0]), "spitze": x.iter().fold(0f32, |a, v| a.max(v.abs())),
+        "standard_mikro": std(true), "standard_lautsprecher": std(false),
+    }))
+}
+
 /// Misst die echte Verzögerung vom Kabel-Eingang bis zu dem, was Discord hört (nur für Tests).
 pub fn hoere_kabel(ms: u64, treffer: Arc<Mutex<Option<Instant>>>) -> Result<()> {
     com();

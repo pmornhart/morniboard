@@ -1,6 +1,6 @@
 name: Windows
 on:
-  push: { branches: [main], tags: ["v*"] }
+  push: { branches: [main, "claude/**"], tags: ["v*"] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
@@ -57,9 +57,44 @@ jobs:
           if (-not $m.schutz.mikro_dicht) { throw 'Stimme waere im Stream zu hoeren' }
       - uses: actions/upload-artifact@v4
         with: { name: MorniBoard, path: app/target/release/MorniBoard.exe }
+  # Der Weg eines Nutzers auf einem Windows ohne VB-CABLE: Datei starten, einrichten, reden, Sound drücken.
+  alltag:
+    needs: bauen
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { fassung: [neu, veroeffentlicht] } }
+    continue-on-error: ${{ matrix.fassung == 'veroeffentlicht' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: MorniBoard, path: neu }
+      - name: Ersatz für Mikrofon und Kopfhörer
+        shell: pwsh
+        run: |
+          foreach ($w in 'HKLM:', 'HKCU:') { foreach ($u in '', '\NonPackaged') {
+            $k = "$w\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$u"
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
+          Start-Service audiosrv -ErrorAction SilentlyContinue
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip -OutFile hifi.zip
+          Expand-Archive hifi.zip hifi
+          Get-ChildItem hifi -Recurse -Include *.sys, *.cat, *.exe | ForEach-Object { (Get-AuthenticodeSignature $_).SignerCertificate } | Where-Object { $_ } | Sort-Object Thumbprint -Unique | ForEach-Object { $s = Get-Item Cert:\LocalMachine\TrustedPublisher; $s.Open('ReadWrite'); $s.Add($_); $s.Close() }
+          Get-ChildItem hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1 | ForEach-Object { Start-Process $_.FullName '-i -h' -Wait }
+          Start-Sleep 5
+          mkdir pruefling | Out-Null
+          if ('${{ matrix.fassung }}' -eq 'neu') { Copy-Item neu\MorniBoard.exe pruefling\ }
+          else { Invoke-WebRequest https://github.com/${{ github.repository }}/releases/download/v1.1.0/MorniBoard.exe -OutFile pruefling\MorniBoard.exe }
+          Copy-Item neu\MorniBoard.exe helfer.exe
+      - name: Alltag
+        shell: bash
+        run: cd tests && npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core >/dev/null && node alltag.mjs ../pruefling/MorniBoard.exe ../helfer.exe ../bilder
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "bilder-${{ matrix.fassung }}", path: bilder }
   veroeffentlichen:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: bauen
+    needs: [bauen, alltag]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
