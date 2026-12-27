@@ -56,7 +56,7 @@ function probe(hoere, spiele = '(nichts)') {
   execFileSync(helfer, ['--probe', hoere, '--spiele', spiele, '--nach', nach]);
   return JSON.parse(fs.readFileSync(nach, 'utf8'));
 }
-const MIKRO = 'Hi-Fi Cable Input'; // was hier hineinläuft, hört das „echte“ Mikrofon
+const MIKRO = 'VB-Audio Hi-Fi Cable'; // was hier hineinläuft, hört das „echte“ Mikrofon
 
 // 1. Heruntergeladene Datei starten
 console.log('vorher', probe('standard'));
