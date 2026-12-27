@@ -40,7 +40,7 @@ pub fn start_exe() -> PathBuf {
     if p.exists() { p } else { std::env::current_exe().unwrap_or(p) }
 }
 
-fn meldung(t: &str) {
+pub fn meldung(t: &str) {
     unsafe {
         MessageBoxW(None, &HSTRING::from(t), w!("MorniBoard"), MB_OK | MB_ICONINFORMATION);
     }

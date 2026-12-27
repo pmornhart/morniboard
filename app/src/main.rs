@@ -85,6 +85,11 @@ fn main() -> Result<()> {
         if let Ok(mut f) = datei {
             let _ = writeln!(f, "{} {i}", env!("CARGO_PKG_VERSION"));
         }
+        // Ohne den Hauptfaden gibt es kein Fenster: dann nicht stumm verschwinden.
+        #[cfg(windows)]
+        if std::thread::current().name() == Some("main") {
+            win::meldung(&format!("MorniBoard ist abgestürzt.\n\n{i}\n\nMit Strg+C lässt sich diese Meldung kopieren."));
+        }
     }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let hat = |a: &str| args.iter().any(|x| x == a);
