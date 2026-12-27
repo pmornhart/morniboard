@@ -99,6 +99,14 @@ if (s) {
     pruefe(`Sound kommt an: ${wo}`, p.spitze > 0.02, p);
     await s.click('#stopp').catch(() => {}); await warte(500);
   }
+  // „Mich selbst hören“: erst aufnehmen, dann muss es auf dem Kopfhörer ankommen.
+  const h = s.evaluate(() => sende('hoerprobe').catch(e => ({ fehler: e.message })));
+  await warte(100); probe('standard', MIKRO);
+  const r = await h;
+  p = probe('Hi-Fi Cable Output');
+  pruefe('Mich selbst hören', r.spitze > 0.003 && p.spitze > 0.02, { aufnahme: r, kopfhoerer: p.spitze });
+  const b2 = await s.evaluate(() => sende('bericht').catch(e => ({ text: e.message })));
+  pruefe('Bericht nennt Geräte und verrät keinen Benutzernamen', b2.text.includes('CABLE Output') && !b2.text.includes('runneradmin'), b2.text.slice(0, 500));
   desktopbild('sounds');
 }
 
