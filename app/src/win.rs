@@ -604,6 +604,10 @@ fn deinstallieren() -> Result<()> {
     }
     let _ = tw::sonar_schutz(false);
     let _ = std::fs::rename(programm(), std::env::temp_dir().join(format!("MorniBoard-{}.alt", bestand::neue_id())));
+    let _ = std::fs::remove_file(programm().with_extension("alt"));
+    let _ = std::fs::remove_dir(programm().parent().unwrap());
+    // Zwischenspeicher der Oberfläche und die abgelegte Browser-Erweiterung, keine Sounds.
+    let _ = std::fs::remove_dir_all(lokal().join("MorniBoard"));
     meldung("MorniBoard ist entfernt, dein Mikrofon ist wieder normal eingestellt.\n\nDeine Sounds liegen noch in %APPDATA%\\MorniBoard. Das virtuelle Kabel (VB-CABLE) entfernst du bei Bedarf in den Windows-Einstellungen unter Apps.");
     Ok(())
 }
