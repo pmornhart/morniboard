@@ -98,7 +98,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
     #[cfg(windows)]
-    if win::ersetzt_alte(&rt)? {
+    if !hat(win::VOM_INSTALLER) && win::ersetzt_alte(&rt)? {
         return Ok(());
     }
     if rt.block_on(an_laufende("fenster")) {

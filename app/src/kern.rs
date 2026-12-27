@@ -556,6 +556,11 @@ impl Kern {
             }
             "schutztest" => Ok(json!({"gueltig": true, "mikro_dicht": true, "sounds_dicht": true})),
             "update_pruefen" => Ok(json!({"neu": null})),
+            "hoerprobe" => {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                Ok(json!({"spitze": 0.2}))
+            }
+            "bericht" => Ok(json!({"text": "MorniBoard, Testbericht"})),
             _ => bail!("Unbekannter Befehl „{op}“."),
         }
     }

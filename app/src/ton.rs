@@ -9,6 +9,10 @@ use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Serialize, Default, PartialEq)]
 pub struct Status {
+    /// Erst wenn die Geräte einmal in Ruhe geprüft sind, darf die Oberfläche über „nicht eingerichtet“ urteilen.
+    pub geprueft: bool,
+    /// Mikrofon, auf das Discord gerade hört, falls es nicht das von MorniBoard ist.
+    pub discord_falsch: String,
     pub kabel_da: bool,
     pub mikro: String,
     pub kopfhoerer: String,
@@ -99,6 +103,7 @@ fn attrappe(regler: Arc<Regler>, g: Arc<Gemeinsam>, mut mic: rtrb::Producer<[f32
     regler.mikro_rate.store(48_000, Relaxed);
     g.status(|s| {
         *s = Status {
+            geprueft: true,
             kabel_da: true,
             mikro: "Mikrofon (RØDE NT-USB)".into(),
             kopfhoerer: "Kopfhörer (Arctis Nova 7)".into(),

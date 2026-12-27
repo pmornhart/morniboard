@@ -83,6 +83,9 @@ pub fn sonderstart(args: &[String]) -> Option<Result<()>> {
     if args.iter().any(|a| a == "--deinstallieren") {
         return Some(deinstallieren());
     }
+    if let Some(pid) = wert("--waechter") {
+        return Some(pid.parse().map_err(|_| anyhow!("pid")).map(mikro_waechter));
+    }
     if args.iter().any(|a| a == "--update") {
         let r = tokio::runtime::Runtime::new().map_err(anyhow::Error::from).and_then(|rt| {
             rt.block_on(async {
@@ -133,6 +136,12 @@ pub fn fenster(rt: tokio::runtime::Runtime, r: Result<(Arc<Kern>, String)>, vers
     if std::env::current_exe().is_ok_and(|e| e == programm()) {
         let _ = in_apps_eintragen(&programm());
     }
+    bestand::protokoll(&format!("Start {} aus {:?}, versteckt: {versteckt}", env!("CARGO_PKG_VERSION"), std::env::current_exe()));
+    if programm().exists() && !k.bestand.lock().unwrap().einstellungen.desktop_symbol {
+        symbol_anlegen(&k);
+    }
+    // Stürzt MorniBoard ab, stellt dieser kleine Helfer das echte Mikrofon wieder ein.
+    let _ = Command::new(start_exe()).args(["--waechter", &std::process::id().to_string()]).creation_flags_(OHNE_FENSTER).spawn();
     geraete_waechter(k.clone());
     zwischenablage_waechter(k.clone());
 
@@ -165,7 +174,8 @@ pub fn fenster(rt: tokio::runtime::Runtime, r: Result<(Arc<Kern>, String)>, vers
     // Ohne WebView2 (sehr altes Windows 10) läuft die Oberfläche im Browser.
     let ansicht = match ansicht {
         Ok(a) => Some(a),
-        Err(_) => {
+        Err(e) => {
+            bestand::protokoll(&format!("Fenster ohne WebView2: {e}"));
             f.set_visible(false);
             if !versteckt {
                 oeffne(&url);
@@ -243,6 +253,24 @@ fn mikro_zurueck(k: &Kern) {
     .join();
 }
 
+/// Läuft als eigener Prozess und wartet, bis MorniBoard weg ist.
+fn mikro_waechter(pid: u32) {
+    use windows::Win32::System::Threading::{OpenProcess, INFINITE, PROCESS_SYNCHRONIZE};
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return };
+        WaitForSingleObject(h, INFINITE);
+        let _ = CloseHandle(h);
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    tw::com();
+    let Ok(b) = bestand::Bestand::laden(bestand::daten_ordner()) else { return };
+    let id = b.einstellungen.echtes_mikro;
+    if !id.is_empty() && tw::standard(true).is_some_and(|g| g.ist_kabel()) {
+        let r = tw::setze_standard(&id);
+        bestand::protokoll(&format!("Wächter: echtes Mikrofon zurückgestellt, ok: {}", r.is_ok()));
+    }
+}
+
 // ---------- Wächter ----------
 
 /// Prüft jede Sekunde, ob Geräte ein- oder ausgesteckt wurden, und hält das
@@ -250,8 +278,20 @@ fn mikro_zurueck(k: &Kern) {
 fn geraete_waechter(k: Arc<Kern>) {
     std::thread::spawn(move || {
         tw::com();
+        let (beginn, mut alt) = (Instant::now(), String::new());
         loop {
-            let _ = geraete_abgleich(&k);
+            let r = geraete_abgleich(&k);
+            let eingerichtet = k.bestand.lock().unwrap().einstellungen.eingerichtet;
+            k.ton.gemeinsam.status(|s| {
+                // Nach dem Hochfahren tauchen Tongeräte oft erst nach einigen Sekunden auf.
+                s.geprueft |= s.kabel_da || !eingerichtet || beginn.elapsed() > Duration::from_secs(20);
+            });
+            let st = serde_json::to_string(&*k.ton.gemeinsam.status.lock().unwrap()).unwrap_or_default();
+            let neu = format!("{st} Abgleich: {:?}", r.err().map(|e| e.to_string()));
+            if neu != alt {
+                bestand::protokoll(&neu);
+                alt = neu;
+            }
             std::thread::sleep(Duration::from_secs(1));
         }
     });
@@ -259,7 +299,7 @@ fn geraete_waechter(k: Arc<Kern>) {
 
 fn geraete_abgleich(k: &Kern) -> Result<()> {
     let e = k.bestand.lock().unwrap().einstellungen.clone();
-    let w = tw::waehle(&e.mikro, &e.kopfhoerer, &e.echtes_mikro)?;
+    let w = tw::waehle(&e.mikro, &e.kopfhoerer, &e.echtes_mikro, e.eingerichtet)?;
     k.ton.gemeinsam.status(|s| {
         s.kabel_da = w.ziele.kabel.is_some();
         if w.ziele.mikro.is_none() {
@@ -280,7 +320,11 @@ fn geraete_abgleich(k: &Kern) -> Result<()> {
     } else {
         "bereit"
     };
-    k.ton.gemeinsam.status(|s| s.sonar = sonar.into());
+    let falsch = if e.eingerichtet { tw::discord_falsch().unwrap_or_default() } else { String::new() };
+    k.ton.gemeinsam.status(|s| {
+        s.sonar = sonar.into();
+        s.discord_falsch = falsch;
+    });
     if let (true, Some(kabel)) = (e.eingerichtet, &w.kabel_mikro) {
         if !tw::standard(true).is_some_and(|g| g.ist_kabel()) {
             tw::setze_standard(kabel)?;
@@ -351,6 +395,8 @@ pub fn befehl(k: &Arc<Kern>, op: &str) -> Result<Value> {
             Command::new(start_exe()).arg("--deinstallieren").spawn()?;
             Ok(Value::Null)
         }
+        "hoerprobe" => hoerprobe(k),
+        "bericht" => Ok(json!({"text": bericht(k)})),
         "schutztest" => schutztest(&k.ton),
         "update_pruefen" => {
             let n = tokio::runtime::Handle::current().block_on(neueste(&k.netz))?;
@@ -383,12 +429,42 @@ impl Flags for Command {
     }
 }
 
+/// Nimmt drei Sekunden lang auf, was Discord hört, und spielt es auf dem eigenen Kopfhörer ab.
+fn hoerprobe(k: &Arc<Kern>) -> Result<Value> {
+    let kabel = tw::geraete(true)?.into_iter().find(|g| g.ist_kabel()).ok_or_else(|| anyhow!("Das virtuelle Mikrofon fehlt. Bitte einmal „Neu einrichten“ klicken."))?;
+    let x = tw::hoere(&kabel.id, 3000)?;
+    let spitze = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+    // Leise Aufnahmen anheben, damit man sich beim Abspielen gut hört.
+    let mal = if spitze > 0.003 { (0.6 / spitze).min(8.0) } else { 1.0 };
+    let pcm = x.iter().flat_map(|v| [(v * mal * 32767.0) as i16; 2]).collect();
+    k.ton.nur_kopf(Befehl::Spiele { id: "hoerprobe".into(), pcm: Arc::new(pcm), gain: 1.0 });
+    Ok(json!({"spitze": spitze}))
+}
+
+/// Alles, was man für die Fehlersuche braucht. Der Benutzername im Pfad wird ersetzt.
+fn bericht(k: &Kern) -> String {
+    let namen = |l: Result<Vec<tw::Geraet>>| l.map_or_else(|e| e.to_string(), |l| l.into_iter().map(|g| g.name).collect::<Vec<_>>().join(" | "));
+    let std = |a| tw::standard(a).map(|g| g.name).unwrap_or_default();
+    let log = std::fs::read(bestand::daten_ordner().join("protokoll.txt")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let ab = log.char_indices().rev().nth(8000).map_or(0, |(i, _)| i);
+    let t = format!(
+        "MorniBoard {}\nAufnahme: {}\nWiedergabe: {}\nStandard: {} / {}\nStatus: {}\n\n{}",
+        env!("CARGO_PKG_VERSION"), namen(tw::geraete(true)), namen(tw::geraete(false)), std(true), std(false),
+        serde_json::to_string(&*k.ton.gemeinsam.status.lock().unwrap()).unwrap_or_default(), &log[ab..],
+    );
+    match std::env::var("USERNAME") {
+        Ok(n) if !n.is_empty() => t.replace(&format!("\\{n}\\"), "\\…\\"),
+        _ => t,
+    }
+}
+
 // ---------- Einrichtung ----------
 
 fn einrichten(k: &Arc<Kern>) -> Result<Value> {
     let schritt = |s: &str, stand: &str| k.melde(json!({"t": "einrichtung", "schritt": s, "stand": stand}));
     schritt("kopieren", "läuft");
     installieren()?;
+    symbol_anlegen(k);
     let auto = k.bestand.lock().unwrap().einstellungen.autostart;
     autostart(auto)?;
     schritt("kopieren", "fertig");
@@ -398,8 +474,17 @@ fn einrichten(k: &Arc<Kern>) -> Result<Value> {
     schritt("kabel", if neustart { "neustart" } else { "fertig" });
 
     schritt("mikro", "läuft");
-    k.bestand.lock().unwrap().einstellungen.eingerichtet = true;
+    let gemerkt = k.bestand.lock().unwrap().einstellungen.echtes_mikro.clone();
+    let mikro = tw::finde_mikro(&gemerkt);
+    {
+        let mut b = k.bestand.lock().unwrap();
+        if let Some(m) = mikro {
+            b.einstellungen.echtes_mikro = m.id;
+        }
+        b.einstellungen.eingerichtet = true;
+    }
     k.geaendert();
+    k.sichern();
     // Klappt das Umstellen nicht, läuft der Rest trotzdem; die Oberfläche sagt, was von Hand zu tun ist.
     let von_hand = !neustart && geraete_abgleich(k).is_err();
     schritt("mikro", if neustart { "neustart" } else if von_hand { "von Hand" } else { "fertig" });
@@ -419,16 +504,40 @@ fn installieren() -> Result<()> {
         std::fs::copy(&jetzt, &neu)?;
         tausche(&neu)?;
     }
+    verknuepfung(&PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk"))?;
+    in_apps_eintragen(&ziel)
+}
+
+fn verknuepfung(wo: &std::path::Path) -> Result<()> {
+    let ziel = programm();
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_ALL)?;
         l.SetPath(&HSTRING::from(ziel.as_path()))?;
-        l.SetWorkingDirectory(&HSTRING::from(ordner))?;
+        l.SetWorkingDirectory(&HSTRING::from(ziel.parent().unwrap()))?;
         l.SetDescription(w!("Soundboard mit Stream-Deck-Plugin"))?;
-        let start = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk");
-        l.cast::<IPersistFile>()?.Save(&HSTRING::from(start.as_path()), true)?;
+        l.cast::<IPersistFile>()?.Save(&HSTRING::from(wo), true)?;
     }
-    in_apps_eintragen(&ziel)
+    Ok(())
+}
+
+/// Der Desktop liegt oft in OneDrive, darum Windows nach dem Ort fragen.
+fn desktop_symbol() -> Result<PathBuf> {
+    unsafe {
+        let p = SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None)?;
+        let t = p.to_string();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+        Ok(PathBuf::from(t?).join("MorniBoard.lnk"))
+    }
+}
+
+fn symbol_anlegen(k: &Kern) {
+    let r = desktop_symbol().and_then(|p| verknuepfung(&p));
+    bestand::protokoll(&format!("Desktop-Symbol: {:?}", r.as_ref().map_err(|e| e.to_string())));
+    if r.is_ok() {
+        k.bestand.lock().unwrap().einstellungen.desktop_symbol = true;
+        k.geaendert();
+    }
 }
 
 /// Eintrag in den Windows-Einstellungen unter „Apps“, damit man MorniBoard dort entfernen kann.
@@ -458,6 +567,9 @@ fn in_apps_eintragen(exe: &std::path::Path) -> Result<()> {
     Ok(())
 }
 
+/// Damit sich zwei Fassungen nie endlos gegenseitig starten.
+pub const VOM_INSTALLER: &str = "--installiert";
+
 /// Neue .exe heruntergeladen und gestartet: Sie löst die installierte ältere Version ab.
 pub fn ersetzt_alte(rt: &tokio::runtime::Runtime) -> Result<bool> {
     if !programm().exists() || std::env::current_exe()? == programm() {
@@ -470,14 +582,15 @@ pub fn ersetzt_alte(rt: &tokio::runtime::Runtime) -> Result<bool> {
         .and_then(|v| v["version"].as_str().map(String::from))
         .unwrap_or_default();
     if zahlen(&alt) >= zahlen(env!("CARGO_PKG_VERSION")) {
-        return Ok(false);
+        // Schon installiert: Die heruntergeladene Datei öffnet einfach das installierte Programm.
+        return Ok(Command::new(programm()).arg(VOM_INSTALLER).spawn().is_ok());
     }
     if !rt.block_on(crate::laufende_beenden()) {
         meldung("Die alte Version lässt sich nicht beenden.\nBitte neben der Uhr mit Rechtsklick „Beenden“ wählen und die neue Datei noch einmal starten.");
         return Ok(true);
     }
     installieren()?;
-    Command::new(programm()).spawn()?;
+    Command::new(programm()).arg(VOM_INSTALLER).spawn()?;
     Ok(true)
 }
 
@@ -598,6 +711,9 @@ fn deinstallieren() -> Result<()> {
     }
     autostart(false)?;
     let _ = std::fs::remove_file(PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk"));
+    if let Ok(p) = desktop_symbol() {
+        let _ = std::fs::remove_file(p);
+    }
     unsafe {
         let _ = RegDeleteKeyW(HKEY_CURRENT_USER, APPS);
     }
@@ -624,7 +740,7 @@ fn selbsttest() -> Result<Value> {
     let erstes = |a| -> Result<Option<String>> { Ok(tw::geraete(a)?.into_iter().find(|g| !g.ist_kabel()).map(|g| g.id)) };
     let alle = json!({"aufnahme": tw::geraete(true)?, "wiedergabe": tw::geraete(false)?});
     let ton = crate::ton::Tonwerk::starten();
-    let mut z = tw::waehle(&erstes(true)?.unwrap_or_default(), &erstes(false)?.unwrap_or_default(), "")?.ziele;
+    let mut z = tw::waehle(&erstes(true)?.unwrap_or_default(), &erstes(false)?.unwrap_or_default(), "", false)?.ziele;
     if z.kopf.is_none() {
         z.kopf = erstes(false)?;
     }

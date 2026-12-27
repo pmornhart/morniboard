@@ -29,7 +29,7 @@ def tabelle(kopf, *zeilen, breiten):
 
 d.add_picture(str(D / "logo.png"), width=Cm(2.6))
 d.add_heading("MorniBoard", 0)
-d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.1.0, 27.12.2026.")
+d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.1.1, 27.12.2026.")
 bild("board.png", "Das Soundboard mit einem importierten Board")
 d.add_heading("Einrichten", 1)
 punkte("MorniBoard.exe starten. Warnt Windows, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.",

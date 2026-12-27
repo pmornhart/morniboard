@@ -80,22 +80,40 @@ function zeichne() {
   $('nochmal').value = e.nochmal;
   for (const x of [$('sonar_schutz'), document.querySelector('label[for=sonar_schutz]')]) x.hidden = !z.ton.sonar;
   stand();
-  if (erstmals) { erstmals = false; if (!e.eingerichtet || !z.ton.kabel_da) $('d-einrichten').showModal(); }
+  // Erst fragen, wenn die Tongeräte geprüft sind. Sonst käme das Einrichten bei jedem Start wieder.
+  if (erstmals && z.ton.geprueft) { erstmals = false; if (!e.eingerichtet || !z.ton.kabel_da) $('d-einrichten').showModal(); }
 }
 
 let ms = 0;
 function stand() {
   const t = z.ton, s = $('stand');
-  const problem = !z.einstellungen.eingerichtet || !t.kabel_da ? 'Noch nicht eingerichtet'
+  if (!t.geprueft) { s.className = ''; s.textContent = 'Tongeräte werden geprüft'; return; }
+  const offen = !z.einstellungen.eingerichtet || !t.kabel_da;
+  const problem = offen ? 'Noch nicht eingerichtet'
     : !t.mikro ? 'Kein Mikrofon gefunden'
     : t.fehler_mikro ? 'Dein Mikrofon lässt sich nicht öffnen'
     : t.fehler_kabel ? 'Das virtuelle Mikrofon lässt sich nicht öffnen'
+    : t.discord_falsch ? `Discord hört gerade auf „${t.discord_falsch}“. Stell in Discord unter Sprache & Video das Eingabegerät auf „Default“.`
+    : still > 125 && !z.stumm ? 'Von deinem Mikrofon kommt kein Ton. Ist es stumm oder das falsche?'
     : t.schutz === 'offen' ? 'Stream-Schutz fehlt, bitte Stream testen' : '';
   s.className = problem ? 'schlecht' : '';
-  s.textContent = problem || `${t.mikro.replace(/ \(.*/, '')}, ${ms || '…'} ms Verzögerung`;
+  warne(problem, offen);
+  s.textContent = problem ? 'Problem, siehe oben' : `${t.mikro.replace(/ \(.*/, '')}, ${ms || '…'} ms Verzögerung`;
   s.title = t.fehler_mikro || t.fehler_kabel || t.mikro;
 }
+/** Probleme stehen groß oben im Fenster, mit dem Knopf, der weiterhilft. */
+function warne(text, einrichten) {
+  const w = $('warnung'), [t, k] = w.children;
+  w.hidden = !text; t.textContent = text;
+  k.textContent = einrichten ? 'Jetzt einrichten' : 'Einstellungen';
+  k.onclick = () => $(einrichten ? 'neu-einrichten' : 'zahnrad').click();
+}
+let still = 0;
 function pegel(m) {
+  // Ein echtes Mikrofon rauscht immer. Zehn Sekunden reine Nullen heißen: Da kommt nichts.
+  const vorher = still > 125;
+  still = m.mikro > 0 ? 0 : still + 1;
+  if (z && vorher !== still > 125) stand();
   const db = 20 * Math.log10(Math.max(m.aus, 1e-4));
   $('pegel').style.clipPath = `inset(0 ${Math.min(100, Math.max(0, -db / 50 * 100))}% 0 0)`;
   if (z && m.ms !== ms) { ms = m.ms; stand(); }
@@ -287,6 +305,14 @@ $('test').onclick = async e => {
     : !r.mikro_dicht ? 'Achtung: Deine Stimme wäre im Stream doppelt zu hören.'
     : r.sounds_dicht ? 'Alles dicht: Weder deine Stimme noch die Sounds landen doppelt im Stream.'
     : 'Deine Stimme ist dicht. Nur die Sounds sind im Stream zusätzlich zu hören.';
+};
+for (const k of document.querySelectorAll('.hoerprobe')) k.onclick = async () => {
+  const r = await warte(k, 'hoerprobe', 'Jetzt reden …');
+  if (r) hinweis(r.spitze > 0.003 ? 'So hört dich Discord' : 'Es kam nichts an. Wähle in den Einstellungen unter „Mein Mikrofon“ das richtige aus.', r.spitze > 0.003 ? 'gut' : 'fehler');
+};
+$('bericht').onclick = async e => {
+  const r = await warte(e.currentTarget, 'bericht', 'Moment');
+  if (r) navigator.clipboard.writeText(r.text).then(() => hinweis('Bericht kopiert, jetzt einfach einfügen', 'gut'), () => hinweis('Kopieren klappt nicht', 'fehler'));
 };
 $('sd').onclick = async e => { const r = await warte(e.currentTarget, 'streamdeck', 'Moment'); if (r) hinweis(r.streamdeck ? 'Bestätige die Installation im Stream-Deck-Programm' : 'Das Stream-Deck-Programm ist nicht installiert', r.streamdeck ? '' : 'fehler'); };
 $('hilfe').onclick = () => $('d-hilfe').showModal();

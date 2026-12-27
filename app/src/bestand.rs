@@ -52,6 +52,8 @@ pub struct Einstellungen {
     pub echtes_mikro: String,
     pub eingerichtet: bool,
     pub plugin_version: String,
+    /// Das Desktop-Symbol wird genau einmal angelegt. Wer es löscht, will es nicht.
+    pub desktop_symbol: bool,
 }
 
 impl Default for Einstellungen {
@@ -69,6 +71,7 @@ impl Default for Einstellungen {
             echtes_mikro: String::new(),
             eingerichtet: false,
             plugin_version: String::new(),
+            desktop_symbol: false,
         }
     }
 }
@@ -103,6 +106,18 @@ pub fn daten_ordner() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
     });
     basis.join("MorniBoard")
+}
+
+/// Kurzes Protokoll für die Fehlersuche. Fängt bei 300 KB von vorn an.
+pub fn protokoll(t: &str) {
+    use std::io::Write;
+    let p = daten_ordner().join("protokoll.txt");
+    let voll = std::fs::metadata(&p).is_ok_and(|m| m.len() > 300_000);
+    let datei = std::fs::OpenOptions::new().create(true).write(true).append(!voll).truncate(voll).open(p);
+    if let Ok(mut f) = datei {
+        let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _ = writeln!(f, "{:02}:{:02}:{:02} UTC [{}] {t}", s / 3600 % 24, s / 60 % 60, s % 60, std::process::id());
+    }
 }
 
 /// Erst daneben schreiben, dann umbenennen: ein Absturz macht die Datei nie kaputt.

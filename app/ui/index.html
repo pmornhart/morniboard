@@ -16,6 +16,7 @@
   <button type="button" class="leise" id="datei-knopf">Datei wählen</button>
   <input type="file" id="datei" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" multiple hidden>
   <button type="button" class="leise" id="zahnrad">Einstellungen</button>
+  <div id="warnung" role="status" hidden><span></span><button type="button"></button></div>
 </header>
 
 <nav id="boards" aria-label="Boards"></nav>
@@ -50,6 +51,9 @@
   </ol>
   <p id="einrichten-fehler" class="fehler" hidden></p>
   <div id="danach" hidden>
+    <h3>Kurz testen</h3>
+    <p>Klick auf den Knopf und rede drei Sekunden. Danach hörst du dich genau so, wie Discord dich hört.</p>
+    <p><button type="button" class="leise hoerprobe">Mich selbst hören</button></p>
     <h3>Eine Sache noch in Discord</h3>
     <p>Discord hält Sounds für Störgeräusche und filtert sie weg. Stell unter Einstellungen, Sprache &amp; Video die <b>Rauschunterdrückung</b> auf „Keine“ und lass das Eingabegerät auf <b>Default</b>. Den Rauschfilter für deine Stimme übernimmt MorniBoard, wenn du ihn einschaltest.</p>
   </div>
@@ -70,9 +74,11 @@
     <label for="autostart">Mit Windows starten</label><input type="checkbox" id="autostart" class="schalter">
   </div>
   <div class="aktionen">
+    <div><b>Mikrofon testen</b><span>Drei Sekunden reden, dann hörst du dich so, wie Discord dich hört.</span><button type="button" class="leise hoerprobe">Mich selbst hören</button></div>
     <div><b>Discord-Stream</b><span id="test-text">Prüfen, ob deine Stimme nicht doppelt im Stream landet.</span><button type="button" class="leise" id="test">Stream testen</button></div>
     <div><b>Stream Deck</b><span>Plugin installieren oder erneuern.</span><button type="button" class="leise" id="sd">Installieren</button></div>
     <div><b>Knopf auf MyInstants</b><span>Ordner öffnen, dann im Browser auf der Erweiterungsseite den Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen.</span><button type="button" class="leise" id="erw">Ordner öffnen</button></div>
+    <div><b>Es klappt etwas nicht?</b><span>Kopiert einen Bericht über Tongeräte und Fehler, den du weiterschicken kannst.</span><button type="button" class="leise" id="bericht">Kopieren</button></div>
     <div><b>Anleitung</b><span>Alles kurz erklärt.</span><button type="button" class="leise" id="hilfe">Öffnen</button></div>
     <div><b>Version <span id="version"></span></b><span id="update-text">Nach einer neuen Version suchen.</span><button type="button" class="leise" id="update">Suchen</button></div>
   </div>
@@ -105,7 +111,8 @@
       <img src="/ui/signalweg.png" alt="Mikrofon und Sounds gehen zusammen ins virtuelle Mikrofon. Nur die Sounds gehen auf deinen Kopfhörer. Im Stream landet beides nicht.">
       <p>Discord nimmt beim Streamen den Ton aller Programme auf. MorniBoard hält seine eigenen Spuren dort heraus.</p></details>
     <details><summary>Wenn etwas nicht klappt</summary>
-      <ul><li>Andere hören keine Sounds: in Discord die Rauschunterdrückung auf „Keine“ und das Eingabegerät auf „Default“ stellen.</li>
+      <ul><li>Zuerst in den Einstellungen „Mich selbst hören“ klicken. Hörst du dich dort, liegt es an Discord. Hörst du dich nicht, stimmt „Mein Mikrofon“ nicht.</li>
+      <li>Andere hören keine Sounds: in Discord die Rauschunterdrückung auf „Keine“ und das Eingabegerät auf „Default“ stellen.</li>
       <li>Andere hören dich nicht: Steht unten links „Mikro an“? Stimmt „Mein Mikrofon“ in den Einstellungen?</li>
       <li>„Noch nicht eingerichtet“ bleibt stehen: Windows neu starten, dann „Neu einrichten“.</li>
       <li>Das Fenster zu schließen beendet MorniBoard nicht. Beenden geht mit Rechtsklick auf das Symbol neben der Uhr.</li></ul></details>

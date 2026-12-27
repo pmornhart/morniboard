@@ -77,7 +77,8 @@ fn geraet(d: &IMMDevice) -> Result<Geraet> {
 pub fn geraete(aufnahme: bool) -> Result<Vec<Geraet>> {
     unsafe {
         let c = liste()?.EnumAudioEndpoints(if aufnahme { eCapture } else { eRender }, DEVICE_STATE_ACTIVE)?;
-        (0..c.GetCount()?).map(|i| geraet(&c.Item(i)?)).collect()
+        // Ein einzelnes kaputtes Gerät darf nicht die ganze Liste kosten.
+        Ok((0..c.GetCount()?).filter_map(|i| geraet(&c.Item(i).ok()?).ok()).collect())
     }
 }
 
@@ -121,7 +122,9 @@ pub struct Wahl {
 }
 
 /// Entscheidet, welche Geräte benutzt werden. Leere Wünsche bedeuten Automatik.
-pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str) -> Result<Wahl> {
+/// `fest`: Nach dem Einrichten gilt das gemerkte Mikrofon, auch wenn Windows beim Einstecken
+/// einer Webcam oder eines Controllers das Standardmikrofon wechselt.
+pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str, fest: bool) -> Result<Wahl> {
     let (ein, aus) = (geraete(true)?, geraete(false)?);
     let such = |l: &[Geraet], id: &str| l.iter().find(|g| g.id == id).cloned();
     let auto = |std: Option<Geraet>, l: &[Geraet], gemerkt: &str| {
@@ -129,7 +132,7 @@ pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str) -> Result<Wa
             .or_else(|| such(l, gemerkt))
             .or_else(|| l.iter().find(|g| !g.ist_virtuell()).cloned())
     };
-    let mikro = such(&ein, wunsch_mikro).or_else(|| auto(standard(true), &ein, gemerkt));
+    let mikro = such(&ein, wunsch_mikro).or_else(|| such(&ein, gemerkt).filter(|g| fest && !g.ist_virtuell())).or_else(|| auto(standard(true), &ein, gemerkt));
     // Ist Sonar der Standard-Lautsprecher, würde Sonar die Sounds ein zweites Mal ausgeben, und zwar
     // ungeschützt. Darum direkt auf den Kopfhörer spielen, den Sonar selbst benutzt.
     let kopf = such(&aus, wunsch_kopf).or_else(|| match standard(false) {
@@ -146,6 +149,39 @@ pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str) -> Result<Wa
         kabel_mikro,
         echtes_mikro: mikro,
     })
+}
+
+/// Findet das Mikrofon, aus dem wirklich etwas kommt. Ein echtes Mikrofon rauscht immer ein wenig,
+/// ein totes liefert nur Nullen. Reihenfolge: Windows-Standard, gemerktes, Sonar, alle anderen.
+pub fn finde_mikro(gemerkt: &str) -> Option<Geraet> {
+    let std = standard(true).map(|g| g.id).unwrap_or_default();
+    let mut l: Vec<Geraet> = geraete(true).ok()?.into_iter().filter(|g| !g.ist_virtuell()).collect();
+    l.sort_by_key(|g| if g.id == std { 0 } else if g.id == gemerkt { 1 } else if g.ist_sonar_stimme() { 2 } else { 3 });
+    let proben: Vec<_> = l.iter().map(|g| { let id = g.id.clone(); std::thread::spawn(move || hoere(&id, 900)) }).collect();
+    let spitzen: Vec<f32> = proben
+        .into_iter()
+        .map(|p| p.join().ok().and_then(Result::ok).map_or(-1.0, |x| x.iter().fold(0f32, |a, v| a.max(v.abs()))))
+        .collect();
+    for (g, s) in l.iter().zip(&spitzen) {
+        crate::bestand::protokoll(&format!("Mikrofonprobe: {} -> {s}", g.name));
+    }
+    let i = spitzen.iter().position(|s| *s > 0.0).or_else(|| spitzen.iter().position(|s| *s >= 0.0)).unwrap_or(0);
+    l.get(i).cloned()
+}
+
+/// Hört Discord auf ein anderes Mikrofon als unseres? Dann dessen Name.
+pub fn discord_falsch() -> Option<String> {
+    let mut falsch = None;
+    for g in geraete(true).ok()? {
+        let aktiv = sitzungen(&g.id, "discord").is_ok_and(|l| l.iter().any(|s| unsafe { s.GetState() } == Ok(AudioSessionStateActive)));
+        if aktiv && g.ist_kabel() {
+            return None;
+        }
+        if aktiv {
+            falsch = Some(g.name);
+        }
+    }
+    falsch
 }
 
 // ---------- SteelSeries Sonar ----------

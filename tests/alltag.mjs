@@ -36,9 +36,12 @@ async function oberflaeche(sek = 25) {
   }
   return null;
 }
-const laeuft = () => +ps('@(Get-Process MorniBoard -ErrorAction SilentlyContinue).Count');
 const fenster = () => ps('Get-Process MorniBoard -ErrorAction SilentlyContinue | % { $_.MainWindowTitle }');
-const toete = async () => { ps('Stop-Process -Name MorniBoard -Force -ErrorAction SilentlyContinue'); await warte(3000); };
+/** Wie ein Absturz: nur das Hauptprogramm verschwindet, nicht sein kleiner Helfer. */
+const toete = async () => {
+  ps(`Get-CimInstance Win32_Process -Filter "Name='MorniBoard.exe'" | ? { $_.CommandLine -notmatch '--waechter' } | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+  await warte(3000);
+};
 function probe(hoere, spiele = '(nichts)') {
   const nach = path.join(bilder, 'probe.json');
   fs.rmSync(nach, { force: true });
