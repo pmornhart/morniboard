@@ -43,6 +43,8 @@ pub struct Einstellungen {
     pub nochmal: Nochmal,
     pub zwischenablage: bool,
     pub autostart: bool,
+    /// Hält die Stimme aus SteelSeries Sonar aus dem Discord-Stream heraus.
+    pub sonar_schutz: bool,
     /// Geräte-IDs; leer = automatisch das Windows-Standardgerät.
     pub mikro: String,
     pub kopfhoerer: String,
@@ -61,6 +63,7 @@ impl Default for Einstellungen {
             nochmal: Nochmal::Neustart,
             zwischenablage: true,
             autostart: true,
+            sonar_schutz: true,
             mikro: String::new(),
             kopfhoerer: String::new(),
             echtes_mikro: String::new(),

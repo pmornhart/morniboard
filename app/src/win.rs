@@ -65,6 +65,13 @@ pub fn sonderstart(args: &[String]) -> Option<Result<()>> {
         };
         return Some(std::fs::write(wert("--nach")?, j.to_string()).map_err(Into::into));
     }
+    if let Some(id) = wert("--geraete-mitschnitt") {
+        let j = match tw::geraete_mitschnitt(id, 4000) {
+            Ok(a) => json!({"ok": a}),
+            Err(e) => json!({"fehler": e.to_string()}),
+        };
+        return Some(std::fs::write(wert("--nach")?, j.to_string()).map_err(Into::into));
+    }
     if let Some(nach) = wert("--selbsttest") {
         let r = selbsttest().unwrap_or_else(|e| json!({"fehler": e.to_string()}));
         return Some(std::fs::write(nach, serde_json::to_string_pretty(&r).unwrap()).map_err(Into::into));
@@ -259,6 +266,14 @@ fn geraete_abgleich(k: &Kern) -> Result<()> {
         }
     }
     k.ton.gemeinsam.setze_ziele(w.ziele);
+    let sonar = if !tw::geraete(false)?.iter().any(|g| g.ist_sonar_stimme()) {
+        ""
+    } else if e.eingerichtet && e.sonar_schutz && tw::sonar_schutz(true).unwrap_or(0) > 0 {
+        "dicht"
+    } else {
+        "bereit"
+    };
+    k.ton.gemeinsam.status(|s| s.sonar = sonar.into());
     if let (true, Some(kabel)) = (e.eingerichtet, &w.kabel_mikro) {
         if !tw::standard(true).is_some_and(|g| g.ist_kabel()) {
             tw::setze_standard(kabel)?;
@@ -527,6 +542,7 @@ fn deinstallieren() -> Result<()> {
     if tw::standard(true).is_some_and(|g| g.ist_kabel()) && !b.einstellungen.echtes_mikro.is_empty() {
         let _ = tw::setze_standard(&b.einstellungen.echtes_mikro);
     }
+    let _ = tw::sonar_schutz(false);
     let _ = std::fs::rename(programm(), std::env::temp_dir().join(format!("MorniBoard-{}.alt", bestand::neue_id())));
     meldung("MorniBoard ist entfernt, dein Mikrofon ist wieder normal eingestellt.\n\nDeine Sounds liegen noch in %APPDATA%\\MorniBoard. Das virtuelle Kabel (VB-CABLE) entfernst du bei Bedarf in den Windows-Einstellungen unter Apps.");
     Ok(())
@@ -561,7 +577,38 @@ fn selbsttest() -> Result<Value> {
     let puffer = ton.regler.puffer_us.load(std::sync::atomic::Ordering::Relaxed);
     let status = serde_json::to_value(&*ton.gemeinsam.status.lock().unwrap())?;
     let schutz = schutztest(&ton).unwrap_or_else(|e| json!({"fehler": e.to_string()}));
-    Ok(json!({"geraete": alle, "status": status, "kabel_ms": ms, "mikro_puffer_ms": puffer as f32 / 1000.0, "schutz": schutz}))
+    let sonar = sonartest().unwrap_or_else(|e| json!({"fehler": e.to_string()}));
+    Ok(json!({"geraete": alle, "sonar": sonar, "status": status, "kabel_ms": ms, "mikro_puffer_ms": puffer as f32 / 1000.0, "schutz": schutz}))
+}
+
+/// Stellt den Sonar-Fall nach: Ein Programm namens Discord schneidet ein Gerät mit, auf dem ein Ton läuft.
+/// Nach der Hälfte wird es dort stummgeschaltet. Danach darf es nichts mehr hören.
+fn sonartest() -> Result<Value> {
+    let g = tw::geraete(false)?.into_iter().find(|g| !g.ist_kabel()).ok_or_else(|| anyhow!("Kein zweites Gerät für den Sonar-Test."))?;
+    let ordner = std::env::temp_dir().join(format!("morniboard-sonar-{}", bestand::neue_id()));
+    std::fs::create_dir_all(&ordner)?;
+    let (exe, nach) = (ordner.join("DiscordTest.exe"), ordner.join("ergebnis.json"));
+    std::fs::copy(std::env::current_exe()?, &exe)?;
+    let id = g.id.clone();
+    let ton = std::thread::spawn(move || {
+        tw::com();
+        tw::kontrollton(&id, 6000)
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    let mut kind = Command::new(&exe).args(["--geraete-mitschnitt", &g.id, "--nach"]).arg(&nach).creation_flags_(OHNE_FENSTER).spawn()?;
+    std::thread::sleep(Duration::from_millis(2300));
+    let n = tw::stummschalten(|x| x.id == g.id, "discord", true);
+    kind.wait()?;
+    let _ = tw::stummschalten(|x| x.id == g.id, "discord", false);
+    ton.join().map_err(|_| anyhow!("Prüfton abgestürzt"))??;
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&nach).context("Der Sonar-Test hat kein Ergebnis geliefert")?)?;
+    let _ = std::fs::remove_dir_all(&ordner);
+    let w = |i: usize| v["ok"][i].as_f64();
+    Ok(json!({
+        "geraet": g.name, "sitzungen": n.map_err(|e| e.to_string()).map_or_else(Value::from, Value::from),
+        "vorher": w(0), "nachher": w(1), "fehler": v["fehler"],
+        "dicht": w(0).is_some_and(|x| x > 0.003) && w(1).is_some_and(|x| x < 0.0008),
+    }))
 }
 
 /// Spielt drei leise Prüftöne und schneidet das eigene Programm so mit, wie Discord es tut.

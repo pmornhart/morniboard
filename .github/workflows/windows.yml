@@ -48,6 +48,7 @@ jobs:
           if ($m.fehler) { throw $m.fehler }
           $ms = ($m.kabel_ms | Measure-Object -Maximum).Maximum
           if (-not $ms -or $ms -gt 150) { throw "Verzoegerung zu hoch: $ms ms" }
+          if (-not $m.sonar.dicht) { throw 'Sonar-Schutz wirkt nicht' }
           if (-not $m.schutz.gueltig) { throw 'Stream-Test nicht aussagekraeftig' }
           if (-not $m.schutz.mikro_dicht) { throw 'Stimme waere im Stream zu hoeren' }
       - name: Paket

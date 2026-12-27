@@ -15,6 +15,8 @@ pub struct Status {
     /// "exklusiv" | "markiert" | "offen" | "" (läuft noch nicht)
     pub schutz: String,
     pub schutz_kopf: bool,
+    /// SteelSeries Sonar: "" = nicht da, "bereit" = da, Discord hört gerade nicht zu, "dicht" = Discord dort stumm.
+    pub sonar: String,
     pub fehler_mikro: String,
     pub fehler_kabel: String,
     pub fehler_kopf: String,
@@ -102,6 +104,7 @@ fn attrappe(regler: Arc<Regler>, g: Arc<Gemeinsam>, mut mic: rtrb::Producer<[f32
             kopfhoerer: "Kopfhörer (Arctis Nova 7)".into(),
             schutz: "exklusiv".into(),
             schutz_kopf: true,
+            sonar: "dicht".into(),
             ms_mikro: 10.0,
             ms_kabel: 5.0,
             ..Default::default()

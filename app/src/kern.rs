@@ -497,7 +497,7 @@ impl Kern {
                 {
                     let mut b = self.bestand.lock().unwrap();
                     let mut e = serde_json::to_value(&b.einstellungen)?;
-                    for k in ["laut_andere", "laut_ich", "rauschfilter", "nochmal", "zwischenablage", "autostart", "mikro", "kopfhoerer"] {
+                    for k in ["laut_andere", "laut_ich", "rauschfilter", "nochmal", "zwischenablage", "autostart", "sonar_schutz", "mikro", "kopfhoerer"] {
                         if let Some(x) = v.get(k) {
                             e[k] = x.clone();
                         }
@@ -508,6 +508,14 @@ impl Kern {
                     b.einstellungen = neu;
                 }
                 self.regler_setzen();
+                #[cfg(windows)]
+                if v["sonar_schutz"] == false {
+                    let _ = tokio::task::spawn_blocking(|| {
+                        crate::ton_win::com();
+                        crate::ton_win::sonar_schutz(false)
+                    })
+                    .await?;
+                }
                 #[cfg(windows)]
                 if v.get("autostart").is_some() {
                     crate::win::autostart(self.bestand.lock().unwrap().einstellungen.autostart)?;

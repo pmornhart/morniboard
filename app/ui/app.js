@@ -76,8 +76,9 @@ function zeichne() {
   $('mikro').textContent = z.stumm ? 'Mikro stumm' : 'Mikro an';
   $('mikro').setAttribute('aria-pressed', z.stumm);
   $('version').textContent = z.version;
-  for (const k of ['zwischenablage', 'rauschfilter', 'autostart']) $(k).checked = e[k];
+  for (const k of ['zwischenablage', 'rauschfilter', 'sonar_schutz', 'autostart']) $(k).checked = e[k];
   $('nochmal').value = e.nochmal;
+  for (const x of [$('sonar_schutz'), document.querySelector('label[for=sonar_schutz]')]) x.hidden = !z.ton.sonar;
   stand();
   if (erstmals) { erstmals = false; if (!e.eingerichtet || !z.ton.kabel_da) $('d-einrichten').showModal(); }
 }
@@ -275,7 +276,7 @@ $('neu-einrichten').onclick = () => {
 $('mikro-wahl').onchange = e => tu('einstellungen', { mikro: e.target.value });
 $('kopf-wahl').onchange = e => tu('einstellungen', { kopfhoerer: e.target.value });
 $('nochmal').onchange = e => tu('einstellungen', { nochmal: e.target.value });
-for (const k of ['zwischenablage', 'rauschfilter', 'autostart']) $(k).onchange = e => tu('einstellungen', { [k]: e.target.checked });
+for (const k of ['zwischenablage', 'rauschfilter', 'sonar_schutz', 'autostart']) $(k).onchange = e => tu('einstellungen', { [k]: e.target.checked });
 for (const k of ['laut_andere', 'laut_ich']) $(k).oninput = e => tu('einstellungen', { [k]: +e.target.value });
 
 const warte = async (knopf, op, dabei) => { knopf.disabled = true; const alt = knopf.textContent; knopf.textContent = dabei; const r = await tu(op); knopf.disabled = false; knopf.textContent = alt; return r; };

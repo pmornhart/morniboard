@@ -44,6 +44,14 @@ impl Geraet {
     pub fn ist_kabel(&self) -> bool {
         self.name.contains("VB-Audio Virtual Cable")
     }
+    /// Gerät von SteelSeries Sonar.
+    pub fn ist_sonar(&self) -> bool {
+        self.name.contains("SteelSeries Sonar")
+    }
+    /// Auf diese Geräte spielt Sonar die gefilterte Stimme. Kein Programm spielt dort sonst etwas ab.
+    pub fn ist_sonar_stimme(&self) -> bool {
+        self.ist_sonar() && ["- Microphone", "- Stream"].iter().any(|n| self.name.contains(n))
+    }
     /// Andere virtuelle Mikrofone nimmt die Automatik nie als echtes Mikrofon.
     fn ist_virtuell(&self) -> bool {
         self.ist_kabel() || ["Voicemod", "VoiceMeeter", "Steam Streaming", "VB-Audio"].iter().any(|v| self.name.contains(v))
@@ -122,7 +130,12 @@ pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str) -> Result<Wa
             .or_else(|| l.iter().find(|g| !g.ist_virtuell()).cloned())
     };
     let mikro = such(&ein, wunsch_mikro).or_else(|| auto(standard(true), &ein, gemerkt));
-    let kopf = such(&aus, wunsch_kopf).or_else(|| auto(standard(false), &aus, ""));
+    // Ist Sonar der Standard-Lautsprecher, würde Sonar die Sounds ein zweites Mal ausgeben, und zwar
+    // ungeschützt. Darum direkt auf den Kopfhörer spielen, den Sonar selbst benutzt.
+    let kopf = such(&aus, wunsch_kopf).or_else(|| match standard(false) {
+        Some(g) if g.ist_sonar() => sonar_kopfhoerer(&aus).or(Some(g)),
+        g => auto(g, &aus, ""),
+    });
     let kabel = aus
         .iter()
         .find(|g| g.ist_kabel() && g.name.contains("CABLE Input"))
@@ -133,6 +146,72 @@ pub fn waehle(wunsch_mikro: &str, wunsch_kopf: &str, gemerkt: &str) -> Result<Wa
         kabel_mikro,
         echtes_mikro: mikro,
     })
+}
+
+// ---------- SteelSeries Sonar ----------
+
+/// Name der .exe zu einer Prozessnummer, klein geschrieben.
+fn programmname(pid: u32) -> String {
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return String::new() };
+        let mut puf = [0u16; 1024];
+        let mut n = puf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, windows::core::PWSTR(puf.as_mut_ptr()), &mut n).is_ok();
+        let _ = CloseHandle(h);
+        let pfad = if ok { String::from_utf16_lossy(&puf[..n as usize]) } else { String::new() };
+        pfad.rsplit('\\').next().unwrap_or("").to_lowercase()
+    }
+}
+
+/// Alle Tonsitzungen, die ein Programm auf einem Wiedergabegerät offen hat.
+fn sitzungen(id: &str, programm: &str) -> Result<Vec<IAudioSessionControl2>> {
+    unsafe {
+        let m: IAudioSessionManager2 = hole(id)?.Activate(CLSCTX_ALL, None)?;
+        let l = m.GetSessionEnumerator()?;
+        Ok((0..l.GetCount()?)
+            .filter_map(|i| l.GetSession(i).ok()?.cast::<IAudioSessionControl2>().ok())
+            .filter(|s| programmname(s.GetProcessId().unwrap_or(0)).contains(programm))
+            .collect())
+    }
+}
+
+/// Der Kopfhörer, auf den Sonar gerade ausgibt. Gemerkt, damit Pausen nichts umschalten.
+fn sonar_kopfhoerer(aus: &[Geraet]) -> Option<Geraet> {
+    static ZULETZT: Mutex<String> = Mutex::new(String::new());
+    let mut z = ZULETZT.lock().unwrap();
+    if !aus.iter().any(|g| g.id == *z) {
+        let aktiv = |g: &&Geraet| {
+            !g.ist_sonar() && !g.ist_virtuell()
+                && sitzungen(&g.id, "steelseries").is_ok_and(|l| l.iter().any(|s| unsafe { s.GetState() } == Ok(AudioSessionStateActive)))
+        };
+        *z = aus.iter().find(aktiv)?.id.clone();
+    }
+    aus.iter().find(|g| g.id == *z).cloned()
+}
+
+/// Schaltet ein Programm auf den passenden Wiedergabegeräten stumm oder wieder laut.
+/// Das betrifft auch das Mitschneiden: Ein stummer Mitschnitt liefert nur Stille.
+/// Gibt zurück, wie viele Sitzungen es dort gibt.
+pub fn stummschalten(passt: impl Fn(&Geraet) -> bool, programm: &str, an: bool) -> Result<usize> {
+    let mut n = 0;
+    for g in geraete(false)?.iter().filter(|g| passt(g)) {
+        for s in sitzungen(&g.id, programm)? {
+            let v: ISimpleAudioVolume = s.cast()?;
+            unsafe {
+                if v.GetMute()?.as_bool() != an {
+                    v.SetMute(an, std::ptr::null())?;
+                }
+            }
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// Sonar spielt die gefilterte Stimme auf ein eigenes virtuelles Gerät. Discord schneidet beim
+/// Streamen auch dieses Gerät mit, und die Zuschauer hören dich doppelt.
+pub fn sonar_schutz(an: bool) -> Result<usize> {
+    stummschalten(Geraet::ist_sonar_stimme, "discord", an)
 }
 
 // ---------- Tonspuren ----------
@@ -499,6 +578,40 @@ pub fn mitschnitt(pid: u32, ms: u64) -> Result<[f32; 3]> {
         }
         let _ = c.Stop();
         Ok(HZ.map(|hz| goertzel(&x, hz)))
+    }
+}
+
+/// Schneidet ein ganzes Wiedergabegerät mit. Ergebnis: Kontrollton in der ersten und in der letzten Sekunde.
+pub fn geraete_mitschnitt(id: &str, ms: u64) -> Result<[f32; 2]> {
+    com();
+    unsafe {
+        let c = client(id)?;
+        let f = format(Art::F32, 2, RATE);
+        c.Initialize(
+            AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+            2_000_000, 0, wfx(&f), None,
+        )?;
+        let cap: IAudioCaptureClient = c.GetService()?;
+        c.Start()?;
+        let (start, mut vorn, mut hinten) = (Instant::now(), Vec::new(), Vec::new());
+        while start.elapsed() < Duration::from_millis(ms) {
+            std::thread::sleep(Duration::from_millis(10));
+            while cap.GetNextPacketSize()? > 0 {
+                let (mut p, mut n, mut fl) = (std::ptr::null_mut(), 0, 0);
+                cap.GetBuffer(&mut p, &mut n, &mut fl, None, None)?;
+                let still = fl & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0;
+                let s = std::slice::from_raw_parts(p as *const f32, n as usize * 2);
+                let t = start.elapsed().as_millis() as u64;
+                let ziel = if t < 1000 { Some(&mut vorn) } else if t + 1000 > ms { Some(&mut hinten) } else { None };
+                if let Some(z) = ziel {
+                    z.extend(s.iter().step_by(2).map(|v| if still { 0.0 } else { *v }));
+                }
+                cap.ReleaseBuffer(n)?;
+            }
+        }
+        let _ = c.Stop();
+        Ok([goertzel(&vorn, HZ[0]), goertzel(&hinten, HZ[0])])
     }
 }
 
