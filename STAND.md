@@ -6,6 +6,8 @@ Gemessen auf echtem Windows (GitHub Actions, `windows.yml`, Lauf 52101834261): V
 
 Außerdem getestet: Kern-Tests, Import gegen das echte MyInstants, Plugin mit nachgebautem Stream Deck und Elgatos Prüfprogramm, Erweiterung auf der echten Seite, Bedienung unter Wine.
 
-Offen, nur auf Philips PC prüfbar: echtes Discord mit echtem Sonar, echtes Stream Deck, Fenster und Einrichtung per Klick, Umstellen des Standardmikros.
+Von Philip am 27.12.2026 bestätigt: Mit echtem Sonar ist er im Discord-Stream nur noch einmal zu hören.
+
+Offen: Rückmeldung zum echten Stream Deck, erstes Release auf GitHub (Voraussetzung für die Update-Funktion).
 
 Sonar: `ton_win.rs`, `sonar_schutz` schaltet Discord-Sitzungen auf den Wiedergabegeräten „SteelSeries Sonar - Microphone“ und „- Stream“ stumm. Ist Sonar der Standard-Lautsprecher, spielt MorniBoard direkt auf den Kopfhörer, den Sonar benutzt.
