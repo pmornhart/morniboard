@@ -79,8 +79,11 @@ jobs:
           Start-Service audiosrv -ErrorAction SilentlyContinue
           Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip -OutFile hifi.zip
           Expand-Archive hifi.zip hifi
-          Get-ChildItem hifi -Recurse -Include *.sys, *.cat, *.exe | ForEach-Object { (Get-AuthenticodeSignature $_).SignerCertificate } | Where-Object { $_ } | Sort-Object Thumbprint -Unique | ForEach-Object { $s = Get-Item Cert:\LocalMachine\TrustedPublisher; $s.Open('ReadWrite'); $s.Add($_); $s.Close() }
-          Get-ChildItem hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1 | ForEach-Object { Start-Process $_.FullName '-i -h' -Wait }
+          # Nur für die Zertifikate, installiert wird VB-CABLE hier vom MorniBoard selbst.
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          Get-ChildItem cable, hifi -Recurse -Include *.sys, *.cat, *.exe | ForEach-Object { (Get-AuthenticodeSignature $_).SignerCertificate } | Where-Object { $_ } | Sort-Object Thumbprint -Unique | ForEach-Object { $s = Get-Item Cert:\LocalMachine\TrustedPublisher; $s.Open('ReadWrite'); $s.Add($_); $s.Close() }
+          Get-ChildItem hifi -Recurse -Filter *Setup*.exe | Select-Object -First 1 | ForEach-Object { $x = Start-Process $_.FullName '-i -h' -PassThru; if (-not $x.WaitForExit(90000)) { throw 'Ersatzgeraet haengt' } }
           Start-Sleep 5
           mkdir pruefling | Out-Null
           if ('${{ matrix.fassung }}' -eq 'neu') { Copy-Item neu\MorniBoard.exe pruefling\ }
@@ -88,6 +91,7 @@ jobs:
           Copy-Item neu\MorniBoard.exe helfer.exe
       - name: Alltag
         shell: bash
+        timeout-minutes: 8
         run: cd tests && npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core >/dev/null && node alltag.mjs ../pruefling/MorniBoard.exe ../helfer.exe ../bilder
       - if: always()
         uses: actions/upload-artifact@v4
