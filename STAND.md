@@ -1,4 +1,4 @@
-# Stand: 27.12.2026, Version 1.0.0
+# Stand: 27.12.2026, Version 1.1.0
 
 Fertig: App, Stream-Deck-Plugin, Browser-Erweiterung, Einrichtung, Update, Doku, Schutz für SteelSeries Sonar.
 
@@ -8,6 +8,8 @@ Außerdem getestet: Kern-Tests, Import gegen das echte MyInstants, Plugin mit na
 
 Von Philip am 27.12.2026 bestätigt: Mit echtem Sonar ist er im Discord-Stream nur noch einmal zu hören.
 
-Offen: Rückmeldung zum echten Stream Deck, erstes Release auf GitHub (Voraussetzung für die Update-Funktion).
+Ausgeliefert wird nur `MorniBoard.exe` (Philips Wunsch): Anleitung, Plugin, Erweiterung, Update und Entfernen stecken im Programm. Eine neu heruntergeladene .exe löst die installierte ältere Version beim Doppelklick ab (`ersetzt_alte`, unter Wine geprüft). Das Update prüft die Datei gegen die Prüfsumme, die GitHub im Release selbst angibt (`digest`).
+
+Offen: Rückmeldung zum echten Stream Deck, erstes Release auf GitHub (Voraussetzung für die Update-Funktion), Update gegen ein echtes Release.
 
 Sonar: `ton_win.rs`, `sonar_schutz` schaltet Discord-Sitzungen auf den Wiedergabegeräten „SteelSeries Sonar - Microphone“ und „- Stream“ stumm. Ist Sonar der Standard-Lautsprecher, spielt MorniBoard direkt auf den Kopfhörer, den Sonar benutzt.

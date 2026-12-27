@@ -86,8 +86,7 @@ pub fn sonderstart(args: &[String]) -> Option<Result<()>> {
                 match neueste(&c).await? {
                     None => Ok("Du hast schon die neueste Version.".to_string()),
                     Some(n) => {
-                        crate::an_laufende("beenden").await;
-                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                        crate::laufende_beenden().await;
                         einspielen(&c, &n).await?;
                         Ok(format!("Version {} ist installiert.", n.version))
                     }
@@ -126,6 +125,10 @@ pub fn fenster(rt: tokio::runtime::Runtime, r: Result<(Arc<Kern>, String)>, vers
     let _ = k.fenster.set(Box::new(move |f| {
         let _ = proxy.lock().unwrap().send_event(f);
     }));
+    // Nach einem Update steht unter „Apps“ sonst noch die alte Version.
+    if std::env::current_exe().is_ok_and(|e| e == programm()) {
+        let _ = in_apps_eintragen(&programm());
+    }
     geraete_waechter(k.clone());
     zwischenablage_waechter(k.clone());
 
@@ -339,6 +342,11 @@ pub fn befehl(k: &Arc<Kern>, op: &str) -> Result<Value> {
             oeffne(&z.display().to_string());
             Ok(json!({"ordner": z}))
         }
+        // Ein zweiter Prozess räumt auf: Er beendet zuerst dieses Programm.
+        "entfernen" => {
+            Command::new(start_exe()).arg("--deinstallieren").spawn()?;
+            Ok(Value::Null)
+        }
         "schutztest" => schutztest(&k.ton),
         "update_pruefen" => {
             let n = tokio::runtime::Handle::current().block_on(neueste(&k.netz))?;
@@ -416,7 +424,57 @@ fn installieren() -> Result<()> {
         let start = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk");
         l.cast::<IPersistFile>()?.Save(&HSTRING::from(start.as_path()), true)?;
     }
+    in_apps_eintragen(&ziel)
+}
+
+/// Eintrag in den Windows-Einstellungen unter „Apps“, damit man MorniBoard dort entfernen kann.
+const APPS: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MorniBoard");
+fn in_apps_eintragen(exe: &std::path::Path) -> Result<()> {
+    let p = exe.display();
+    let werte = [
+        (w!("DisplayName"), "MorniBoard".to_string()),
+        (w!("DisplayVersion"), env!("CARGO_PKG_VERSION").into()),
+        (w!("DisplayIcon"), format!("{p}")),
+        (w!("Publisher"), REPO.split('/').next().unwrap_or("").into()),
+        (w!("InstallLocation"), exe.parent().unwrap().display().to_string()),
+        (w!("UninstallString"), format!("\"{p}\" --deinstallieren")),
+    ];
+    unsafe {
+        let mut h = HKEY::default();
+        RegCreateKeyExW(HKEY_CURRENT_USER, APPS, None, None, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut h, None).ok()?;
+        for (name, wert) in werte {
+            let t: Vec<u8> = format!("{wert}\0").encode_utf16().flat_map(u16::to_le_bytes).collect();
+            let _ = RegSetValueExW(h, name, None, REG_SZ, Some(&t));
+        }
+        for n in [w!("NoModify"), w!("NoRepair")] {
+            let _ = RegSetValueExW(h, n, None, REG_DWORD, Some(&1u32.to_le_bytes()));
+        }
+        let _ = RegCloseKey(h);
+    }
     Ok(())
+}
+
+/// Neue .exe heruntergeladen und gestartet: Sie löst die installierte ältere Version ab.
+pub fn ersetzt_alte(rt: &tokio::runtime::Runtime) -> Result<bool> {
+    if !programm().exists() || std::env::current_exe()? == programm() {
+        return Ok(false);
+    }
+    // Die zuletzt gelaufene Version steht in der Verbindungsdatei.
+    let alt = std::fs::read(bestand::daten_ordner().join("verbindung.json"))
+        .ok()
+        .and_then(|t| serde_json::from_slice::<Value>(&t).ok())
+        .and_then(|v| v["version"].as_str().map(String::from))
+        .unwrap_or_default();
+    if zahlen(&alt) >= zahlen(env!("CARGO_PKG_VERSION")) {
+        return Ok(false);
+    }
+    if !rt.block_on(crate::laufende_beenden()) {
+        meldung("Die alte Version lässt sich nicht beenden.\nBitte neben der Uhr mit Rechtsklick „Beenden“ wählen und die neue Datei noch einmal starten.");
+        return Ok(true);
+    }
+    installieren()?;
+    Command::new(programm()).spawn()?;
+    Ok(true)
 }
 
 /// Eine laufende .exe lässt sich nicht überschreiben, aber umbenennen.
@@ -532,11 +590,13 @@ fn erweiterung_ablegen() -> Result<PathBuf> {
 
 fn deinstallieren() -> Result<()> {
     if let Ok(rt) = tokio::runtime::Runtime::new() {
-        rt.block_on(crate::an_laufende("beenden"));
+        rt.block_on(crate::laufende_beenden());
     }
-    std::thread::sleep(Duration::from_secs(1));
     autostart(false)?;
     let _ = std::fs::remove_file(PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Start Menu\Programs\MorniBoard.lnk"));
+    unsafe {
+        let _ = RegDeleteKeyW(HKEY_CURRENT_USER, APPS);
+    }
     tw::com();
     let b = bestand::Bestand::laden(bestand::daten_ordner())?;
     if tw::standard(true).is_some_and(|g| g.ist_kabel()) && !b.einstellungen.echtes_mikro.is_empty() {
@@ -651,6 +711,10 @@ fn hex(d: &[u8]) -> String {
     Sha256::digest(d).iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn zahlen(v: &str) -> Vec<u32> {
+    v.split('.').map(|x| x.parse().unwrap_or(0)).collect()
+}
+
 async fn neueste(c: &reqwest::Client) -> Result<Option<Neu>> {
     let a = c.get(format!("https://api.github.com/repos/{}/releases/latest", REPO.trim())).send().await.map_err(|_| anyhow!("GitHub ist gerade nicht erreichbar."))?;
     if a.status().as_u16() == 404 {
@@ -658,28 +722,51 @@ async fn neueste(c: &reqwest::Client) -> Result<Option<Neu>> {
     }
     let v: Value = serde_json::from_str(&a.error_for_status()?.text().await?)?;
     let version = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
-    let zahlen = |s: &str| s.split('.').map(|x| x.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
     if zahlen(&version) <= zahlen(env!("CARGO_PKG_VERSION")) {
         return Ok(None);
     }
-    let datei = |n: &str| {
-        let l = v["assets"].as_array()?;
-        l.iter().find(|a| a["name"] == n)?["browser_download_url"].as_str().map(String::from)
-    };
-    match (datei("MorniBoard.exe"), datei("MorniBoard.exe.sha256")) {
-        (Some(exe), Some(sha)) => Ok(Some(Neu { version, exe, sha })),
-        _ => bail!("Die neue Version ist noch nicht vollständig hochgeladen."),
-    }
+    let (exe, sha) = datei(&v).ok_or_else(|| anyhow!("Die neue Version ist noch nicht vollständig hochgeladen."))?;
+    Ok(Some(Neu { version, exe, sha }))
+}
+
+/// Adresse und Prüfsumme der .exe aus der Antwort von GitHub. Die Prüfsumme berechnet GitHub selbst.
+fn datei(v: &Value) -> Option<(String, String)> {
+    let a = v["assets"].as_array()?.iter().find(|a| a["name"] == "MorniBoard.exe" && a["state"] == "uploaded")?;
+    let sha = a["digest"].as_str()?.strip_prefix("sha256:")?;
+    Some((a["browser_download_url"].as_str()?.into(), sha.to_lowercase()))
 }
 
 async fn einspielen(c: &reqwest::Client, n: &Neu) -> Result<()> {
-    let soll = String::from_utf8(holen::datei(c, &n.sha).await?)?;
     let exe = holen::datei(c, &n.exe).await?;
-    if soll.split_whitespace().next() != Some(hex(&exe).as_str()) {
+    if n.sha != hex(&exe) {
         bail!("Der Download ist beschädigt, bitte noch einmal versuchen.");
     }
     std::fs::create_dir_all(programm().parent().unwrap())?;
     let neu = programm().with_extension("neu");
     std::fs::write(&neu, exe)?;
     tausche(&neu)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versionen_werden_als_zahlen_verglichen() {
+        assert!(zahlen("1.10.0") > zahlen("1.9.9"));
+        assert!(zahlen("") < zahlen("1.0.0"));
+        assert!(zahlen("1.1.0") == zahlen("1.1.0"));
+    }
+
+    #[test]
+    fn release_liefert_exe_und_pruefsumme() {
+        let mit = |a: Value| datei(&json!({"assets": [{"name": "anderes.txt"}, a]}));
+        let gut = json!({"name": "MorniBoard.exe", "state": "uploaded", "digest": "sha256:ABC1", "browser_download_url": "https://x/MorniBoard.exe"});
+        assert_eq!(mit(gut.clone()), Some(("https://x/MorniBoard.exe".into(), "abc1".into())));
+        for (feld, wert) in [("state", json!("starter")), ("digest", Value::Null), ("name", json!("x.exe"))] {
+            let mut a = gut.clone();
+            a[feld] = wert;
+            assert_eq!(mit(a), None, "{feld}");
+        }
+    }
 }

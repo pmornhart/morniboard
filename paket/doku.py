@@ -29,7 +29,7 @@ def tabelle(kopf, *zeilen, breiten):
 
 d.add_picture(str(D / "logo.png"), width=Cm(2.6))
 d.add_heading("MorniBoard", 0)
-d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.0.0, 27.12.2026.")
+d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.1.0, 27.12.2026.")
 bild("board.png", "Das Soundboard mit einem importierten Board")
 d.add_heading("Einrichten", 1)
 punkte("MorniBoard.exe starten. Warnt Windows, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.",
@@ -73,6 +73,6 @@ tabelle(("Problem", "Lösung"),
         ("Seite lässt sich nicht importieren", "Profile und Favoriten sperrt MyInstants für Programme. Den Browser-Knopf nehmen."),
         ("Stream-Test meldet doppelte Stimme", "Andere Programme schließen, die „CABLE Input“ benutzen, und MorniBoard neu starten."), breiten=(5.4, 11.2))
 d.add_heading("Update und Entfernen", 1)
-d.add_paragraph("Update.bat holt die neueste Version, Sounds und Einstellungen bleiben erhalten. Deinstallieren.bat entfernt das Programm und stellt dein echtes Mikrofon wieder ein.")
+d.add_paragraph("MorniBoard besteht aus einer einzigen Datei, der MorniBoard.exe. Anleitung, Stream-Deck-Plugin und Browser-Erweiterung stecken darin. Neue Versionen meldet das Programm beim Start, ein Klick auf „Installieren“ in den Einstellungen genügt. Sounds und Einstellungen bleiben erhalten. Entfernen geht ebenfalls in den Einstellungen, danach ist dein echtes Mikrofon wieder eingestellt.")
 d.add_paragraph("Das virtuelle Mikrofon ist VB-CABLE von VB-Audio (vb-cable.com). VB-CABLE ist Donationware, jede Spende ist willkommen. Sounds: Powered by Myinstants. MorniBoard gehört nicht zu MyInstants.\n\nVerfasst mit Claude 🤖")
 d.save(D / "MorniBoard-Doku.docx")

@@ -57,6 +57,26 @@ async fn an_laufende(pfad: &str) -> bool {
     }
 }
 
+/// Beendet ein laufendes MorniBoard und wartet, bis es wirklich weg ist.
+#[cfg(windows)]
+async fn laufende_beenden() -> bool {
+    for _ in 0..25 {
+        let port = std::fs::read(bestand::daten_ordner().join("verbindung.json"))
+            .ok()
+            .and_then(|t| serde_json::from_slice::<serde_json::Value>(&t).ok())
+            .and_then(|v| v["port"].as_u64());
+        let Some(p) = port else { return true };
+        if tokio::net::TcpStream::connect(("127.0.0.1", p as u16)).await.is_err() {
+            // Der Anschluss ist zu, das Programm räumt noch kurz auf (Mikrofon zurückstellen).
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            return true;
+        }
+        an_laufende("beenden").await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    false
+}
+
 fn main() -> Result<()> {
     // Abstürze landen in fehler.log, weil ein Fensterprogramm keine Konsole hat.
     std::panic::set_hook(Box::new(|i| {
@@ -75,6 +95,10 @@ fn main() -> Result<()> {
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
     if hat("--beenden") {
         rt.block_on(an_laufende("beenden"));
+        return Ok(());
+    }
+    #[cfg(windows)]
+    if win::ersetzt_alte(&rt)? {
         return Ok(());
     }
     if rt.block_on(an_laufende("fenster")) {

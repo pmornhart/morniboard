@@ -55,12 +55,8 @@ jobs:
           if (-not $m.sonar.dicht) { throw 'Sonar-Schutz wirkt nicht' }
           if (-not $m.schutz.gueltig) { throw 'Stream-Test nicht aussagekraeftig' }
           if (-not $m.schutz.mikro_dicht) { throw 'Stimme waere im Stream zu hoeren' }
-      - name: Paket
-        shell: bash
-        run: |
-          python paket/packen.py app/target/release/MorniBoard.exe
       - uses: actions/upload-artifact@v4
-        with: { name: MorniBoard, path: "ausgabe/*" }
+        with: { name: MorniBoard, path: app/target/release/MorniBoard.exe }
   veroeffentlichen:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: bauen
@@ -73,4 +69,4 @@ jobs:
         run: |
           # Das Release kann schon von Hand auf der Website angelegt sein, dann nur die Dateien anhängen.
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "MorniBoard $GITHUB_REF_NAME" --notes $'Neue Version vom MorniBoard.\n\nVerfasst mit Claude 🤖'
-          gh release upload "$GITHUB_REF_NAME" MorniBoard.exe MorniBoard.exe.sha256 MorniBoard.zip com.morni.morniboard.streamDeckPlugin -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$GITHUB_REF_NAME" MorniBoard.exe -R "$GITHUB_REPOSITORY" --clobber

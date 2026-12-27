@@ -59,8 +59,8 @@ GUT ZU WISSEN
    - Fenster schließen beendet MorniBoard nicht, es läuft neben der Uhr
      weiter. Richtig beenden: Rechtsklick auf das Symbol, "Beenden".
      Dann bekommt Windows dein echtes Mikrofon zurück.
-   - Update: Update.bat oder in den Einstellungen. Sounds bleiben.
-   - Entfernen: Deinstallieren.bat.
+   - Update: Einstellungen > Version > Suchen. Sounds bleiben.
+   - Entfernen: Einstellungen > MorniBoard entfernen.
    - Deine Sounds liegen in %APPDATA%\MorniBoard.
 
 Das virtuelle Mikrofon ist VB-CABLE von VB-Audio (vb-cable.com).

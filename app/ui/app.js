@@ -289,13 +289,21 @@ $('test').onclick = async e => {
     : 'Deine Stimme ist dicht. Nur die Sounds sind im Stream zusätzlich zu hören.';
 };
 $('sd').onclick = async e => { const r = await warte(e.currentTarget, 'streamdeck', 'Moment'); if (r) hinweis(r.streamdeck ? 'Bestätige die Installation im Stream-Deck-Programm' : 'Das Stream-Deck-Programm ist nicht installiert', r.streamdeck ? '' : 'fehler'); };
+$('hilfe').onclick = () => $('d-hilfe').showModal();
+$('hilfe-zu').onclick = () => $('d-hilfe').close();
+$('entfernen').onclick = () => $('d-entfernen').showModal();
+$('entf-zu').onclick = () => $('d-entfernen').close();
+$('entf-los').onclick = () => tu('entfernen');
 $('erw').onclick = e => warte(e.currentTarget, 'erweiterung', 'Moment');
+function neueVersion(v) { const k = $('update'); k.dataset.neu = 1; k.textContent = 'Installieren'; $('update-text').textContent = `Version ${v} ist da.`; }
+// Einmal nach dem Start still nachsehen; ohne Internet passiert einfach nichts.
+setTimeout(() => sende('update_pruefen').then(r => { if (r?.neu) { neueVersion(r.neu); hinweis(`Version ${r.neu} ist da: Einstellungen, „Installieren“`); } }).catch(() => {}), 6000);
 $('update').onclick = async e => {
   const k = e.currentTarget;
   if (k.dataset.neu) { $('update-text').textContent = 'Wird geladen, MorniBoard startet gleich neu.'; tu('update_machen'); return; }
   const r = await warte(k, 'update_pruefen', 'Moment');
   if (!r) return;
-  if (r.neu) { k.dataset.neu = 1; k.textContent = 'Installieren'; $('update-text').textContent = `Version ${r.neu} ist da.`; }
+  if (r.neu) neueVersion(r.neu);
   else $('update-text').textContent = 'Du hast die neueste Version.';
 };
 

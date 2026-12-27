@@ -73,9 +73,45 @@
     <div><b>Discord-Stream</b><span id="test-text">Prüfen, ob deine Stimme nicht doppelt im Stream landet.</span><button type="button" class="leise" id="test">Stream testen</button></div>
     <div><b>Stream Deck</b><span>Plugin installieren oder erneuern.</span><button type="button" class="leise" id="sd">Installieren</button></div>
     <div><b>Knopf auf MyInstants</b><span>Ordner öffnen, dann im Browser auf der Erweiterungsseite den Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen.</span><button type="button" class="leise" id="erw">Ordner öffnen</button></div>
+    <div><b>Anleitung</b><span>Alles kurz erklärt.</span><button type="button" class="leise" id="hilfe">Öffnen</button></div>
     <div><b>Version <span id="version"></span></b><span id="update-text">Nach einer neuen Version suchen.</span><button type="button" class="leise" id="update">Suchen</button></div>
   </div>
-  <div class="knoepfe"><button type="button" id="ein-zu">Fertig</button><button type="button" class="leise" id="neu-einrichten">Neu einrichten</button></div>
+  <div class="knoepfe"><button type="button" id="ein-zu">Fertig</button><button type="button" class="leise" id="neu-einrichten">Neu einrichten</button><button type="button" class="weg" id="entfernen">MorniBoard entfernen</button></div>
+</dialog>
+
+<dialog id="d-entfernen">
+  <h2>MorniBoard entfernen?</h2>
+  <p>Das Programm und der Autostart verschwinden, dein echtes Mikrofon ist danach wieder eingestellt. Deine Sounds bleiben auf dem PC liegen, falls du es dir anders überlegst.</p>
+  <div class="knoepfe"><button type="button" id="entf-zu">Behalten</button><button type="button" class="weg" id="entf-los">Entfernen</button></div>
+</dialog>
+
+<dialog id="d-hilfe">
+  <h2>Anleitung</h2>
+  <div class="hilfe">
+    <details open><summary>Discord einstellen</summary>
+      <p>In Discord unter „Sprache &amp; Video“ das Eingabegerät auf „Default“ und die Rauschunterdrückung auf „Keine“ stellen. Sonst filtert Discord deine Sounds als Störgeräusch weg. Bei Push-to-Talk hört man Sounds nur, solange du die Taste hältst.</p></details>
+    <details><summary>Sounds holen</summary>
+      <ul><li>Einen Link auf MyInstants kopieren. Ein leises Pling sagt dir, dass der Sound da ist.</li>
+      <li>Den Link einer ganzen Seite kopieren, etwa einer Kategorie oder Suche. Daraus wird ein eigenes Board.</li>
+      <li>Oben ein Wort eintippen und den Sound anklicken. Der runde Knopf spielt ihn vorher nur dir vor.</li>
+      <li>Eigene Dateien ins Fenster ziehen: MP3, WAV, OGG, FLAC oder M4A.</li></ul></details>
+    <details><summary>Plus-Knopf direkt auf MyInstants</summary>
+      <p>Einstellungen, „Knopf auf MyInstants“, „Ordner öffnen“. Im Browser chrome://extensions öffnen (in Edge edge://extensions), den Entwicklermodus einschalten, „Entpackte Erweiterung laden“ klicken und den Ordner wählen. Profile und Favoriten gehen nur so.</p></details>
+    <details><summary>Stream Deck</summary>
+      <p>Den Board-Platz auf so viele Tasten ziehen, wie du willst. Sie füllen sich von selbst. „Blättern“ zeigt die nächsten Sounds, dazu gibt es „Bestimmter Sound“, „Alles stoppen“ und „Mikro stumm“.</p></details>
+    <details><summary>SteelSeries Sonar</summary>
+      <p>Sonar und die Geräuschunterdrückung anlassen. MorniBoard sorgt dafür, dass deine Stimme von dort nicht noch einmal im Discord-Stream landet. Wird das Sonar-Mikrofon nicht von selbst genommen, wähle es unter „Mein Mikrofon“ aus.</p></details>
+    <details><summary>So läuft der Ton</summary>
+      <img src="/ui/signalweg.png" alt="Mikrofon und Sounds gehen zusammen ins virtuelle Mikrofon. Nur die Sounds gehen auf deinen Kopfhörer. Im Stream landet beides nicht.">
+      <p>Discord nimmt beim Streamen den Ton aller Programme auf. MorniBoard hält seine eigenen Spuren dort heraus.</p></details>
+    <details><summary>Wenn etwas nicht klappt</summary>
+      <ul><li>Andere hören keine Sounds: in Discord die Rauschunterdrückung auf „Keine“ und das Eingabegerät auf „Default“ stellen.</li>
+      <li>Andere hören dich nicht: Steht unten links „Mikro an“? Stimmt „Mein Mikrofon“ in den Einstellungen?</li>
+      <li>„Noch nicht eingerichtet“ bleibt stehen: Windows neu starten, dann „Neu einrichten“.</li>
+      <li>Das Fenster zu schließen beendet MorniBoard nicht. Beenden geht mit Rechtsklick auf das Symbol neben der Uhr.</li></ul></details>
+  </div>
+  <div class="knoepfe"><button type="button" id="hilfe-zu">Fertig</button></div>
+  <p class="klein">Virtuelles Mikrofon: <a href="https://vb-cable.com" target="_blank">VB-CABLE von VB-Audio</a>, Donationware, jede Spende ist willkommen. Sounds: Powered by <a href="https://www.myinstants.com" target="_blank">Myinstants</a>. Verfasst mit Claude 🤖</p>
 </dialog>
 
 <dialog id="d-sound">

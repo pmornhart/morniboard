@@ -22,8 +22,8 @@
 
 ## Installieren
 
-1. `MorniBoard.zip` aus den [Releases](../../releases/latest) laden und entpacken.
-2. `MorniBoard.exe` starten und „Jetzt einrichten“ klicken.
+1. `MorniBoard.exe` aus den [Releases](../../releases/latest) laden. Mehr braucht es nicht, Plugin und Browser-Erweiterung stecken mit drin.
+2. Starten und „Jetzt einrichten“ klicken.
 3. In Discord unter „Sprache & Video“ die Rauschunterdrückung auf „Keine“ stellen, sonst filtert Discord die Sounds weg.
 
 Windows warnt beim ersten Start, weil das Programm kein gekauftes Zertifikat hat: „Weitere Informationen“, dann „Trotzdem ausführen“.
@@ -40,9 +40,11 @@ Windows warnt beim ersten Start, weil das Programm kein gekauftes Zertifikat hat
 
 Discord nimmt beim Bildschirmteilen den Ton aller Programme auf, egal auf welchem Gerät er landet. Programme, die dein Mikrofon normal an ein virtuelles Gerät weitergeben, sind darum im Stream doppelt zu hören. MorniBoard schreibt im WASAPI-Exklusivmodus ins virtuelle Kabel, also am mitschneidbaren Windows-Mischer vorbei. Geht das nicht, markiert es die Tonspur als nicht mitschneidbar.
 
-## Update
+## Update und Entfernen
 
-`Update.bat` doppelklicken oder in den Einstellungen suchen. Sounds und Einstellungen bleiben erhalten.
+MorniBoard meldet neue Versionen beim Start, in den Einstellungen reicht dann ein Klick auf „Installieren“. Sounds und Einstellungen bleiben erhalten. Entfernen geht auch dort oder in den Windows-Einstellungen unter „Apps“.
+
+Die Anleitung steckt im Programm. Zum Nachlesen: [Kurzanleitung](docs/ANLEITUNG.txt) und [Word-Doku mit Bildern](docs/MorniBoard-Doku.docx).
 
 ## Selbst bauen
 
