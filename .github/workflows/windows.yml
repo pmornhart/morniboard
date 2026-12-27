@@ -70,4 +70,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: MorniBoard }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" MorniBoard.exe MorniBoard.exe.sha256 MorniBoard.zip com.morni.morniboard.streamDeckPlugin -R "$GITHUB_REPOSITORY" --title "MorniBoard $GITHUB_REF_NAME" --notes $'Neue Version vom MorniBoard.\n\nVerfasst mit Claude 🤖'
+        run: |
+          # Das Release kann schon von Hand auf der Website angelegt sein, dann nur die Dateien anhängen.
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "MorniBoard $GITHUB_REF_NAME" --notes $'Neue Version vom MorniBoard.\n\nVerfasst mit Claude 🤖'
+          gh release upload "$GITHUB_REF_NAME" MorniBoard.exe MorniBoard.exe.sha256 MorniBoard.zip com.morni.morniboard.streamDeckPlugin -R "$GITHUB_REPOSITORY" --clobber
