@@ -19,23 +19,31 @@ function desktopbild(name) {
   const p = path.join(bilder, `${String(++nr).padStart(2, '0')}-${name}.png`);
   ps(`Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('${p}')`);
 }
-/** Startet wie ein Doppelklick, nur mit offenem Prüfanschluss für die Oberfläche. */
+/** Startet wie ein Doppelklick. */
 function starte(datei, ...args) {
-  spawn(datei, args, { detached: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' } }).unref();
+  vorher = kennung();
+  const k = spawn(datei, args, { detached: true, stdio: 'ignore' });
+  k.on('error', e => console.log(`Start klappt nicht: ${e.message}`));
+  k.unref();
 }
-let browser;
-async function oberflaeche(sek = 25) {
-  for (let i = 0; i < sek * 2; i++) {
-    try {
-      browser = await chromium.connectOverCDP('http://127.0.0.1:9333', { timeout: 3000 });
-      const s = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('127.0.0.1'));
-      if (s) return s;
-      await browser.close();
-    } catch { /* noch nicht da */ }
-    await warte(500);
+const lies = () => { try { return JSON.parse(fs.readFileSync(path.join(daten, 'verbindung.json'), 'utf8')); } catch { return null; } };
+const kennung = () => lies()?.geheim;
+let vorher, browser;
+/** Öffnet dieselbe Oberfläche im Browser, und zwar so früh wie möglich nach dem Start. */
+async function oberflaeche(neu = true, sek = 25) {
+  browser ??= await chromium.launch({ channel: 'msedge' });
+  for (let i = 0; i < sek * 20; i++) {
+    const v = lies();
+    if (v && (!neu || v.geheim !== vorher)) {
+      const s = await browser.newPage();
+      s.on('pageerror', e => console.log('Oberfläche:', e.message));
+      try { await s.goto(`http://127.0.0.1:${v.port}/?g=${v.geheim}`, { timeout: 5000 }); return s; } catch { await s.close(); }
+    }
+    await warte(50);
   }
   return null;
 }
+const taste = t => ps(`$w = New-Object -ComObject WScript.Shell; $p = Get-Process MorniBoard | ? MainWindowTitle | select -First 1; [void]$w.AppActivate($p.Id); Start-Sleep -m 400; $w.SendKeys('${t}')`);
 const fenster = () => ps('Get-Process MorniBoard -ErrorAction SilentlyContinue | % { $_.MainWindowTitle }');
 /** Wie ein Absturz: nur das Hauptprogramm verschwindet, nicht sein kleiner Helfer. */
 const toete = async () => {
@@ -58,8 +66,11 @@ await warte(1500); desktopbild('erster-start');
 pruefe('Fenster geht beim ersten Start auf', !!s && fenster().includes('MorniBoard'), fenster());
 if (s) {
   pruefe('Einrichten wird angeboten', await s.locator('#d-einrichten').evaluate(d => d.open));
-  await s.click('#einrichten-los');
-  await s.waitForFunction(() => { const k = document.getElementById('einrichten-los'); return !k.disabled; }, null, { timeout: 120000 }).catch(e => console.log(e.message));
+  // Echter Tastendruck im echten Fenster; der Knopf hat dort schon den Fokus.
+  taste('{ENTER}');
+  await warte(1500);
+  if (!lies() || !(await s.locator('#schritte li[data-stand]').count())) { console.log('Tastendruck kam nicht an, klicke im Browser'); await s.click('#einrichten-los'); }
+  await s.waitForFunction(() => { const l = document.querySelector('#schritte li:last-child').dataset.stand; return l && l !== 'läuft'; }, null, { timeout: 100000 }).catch(e => console.log(e.message));
   await warte(1000); desktopbild('eingerichtet');
   console.log('Schritte', await s.locator('#schritte li').evaluateAll(l => l.map(x => `${x.dataset.s}=${x.dataset.stand}`)));
   const f = await s.locator('#einrichten-fehler').evaluate(x => x.hidden ? '' : x.textContent);
@@ -67,7 +78,7 @@ if (s) {
 }
 await warte(3000);
 let p = probe('standard', MIKRO);
-pruefe('Stimme kommt im Windows-Standardmikrofon an', p.standard_mikro?.includes('CABLE Output') && p.ton > 0.003, p);
+pruefe('Stimme kommt im Windows-Standardmikrofon an', p.standard_mikro?.includes('CABLE Output') && p.spitze > 0.003, p);
 
 // 2. Sound holen und drücken
 if (s) {
@@ -85,18 +96,17 @@ if (s) {
   for (const [wo, geraet] of [['beim Freund', 'standard'], ['auf dem eigenen Kopfhörer', 'Hi-Fi Cable Output']]) {
     await s.locator('.taste', { hasText: 'Pruefton' }).click({ timeout: 5000 }).catch(e => console.log(e.message));
     p = probe(geraet);
-    pruefe(`Sound kommt an: ${wo}`, p.ton > 0.01, p);
+    pruefe(`Sound kommt an: ${wo}`, p.spitze > 0.02, p);
     await s.click('#stopp').catch(() => {}); await warte(500);
   }
   desktopbild('sounds');
 }
 
 // 3. Programm stürzt ab oder wird hart beendet: das echte Mikrofon muss zurückkommen
-await browser?.close().catch(() => {});
-await warte(1500);
+await s?.close();
 await toete();
 p = probe('standard', MIKRO);
-pruefe('Nach Absturz ist das echte Mikrofon zurück', !p.standard_mikro?.includes('CABLE Output') && p.ton > 0.003, p);
+pruefe('Nach Absturz ist das echte Mikrofon zurück', !p.standard_mikro?.includes('CABLE Output') && p.spitze > 0.003, p);
 
 // 4. Wieder starten: so wie nach dem Hochfahren, dann per Verknüpfung
 const link = path.join(ps(`[Environment]::GetFolderPath('Desktop')`), 'MorniBoard.lnk');
@@ -104,7 +114,7 @@ pruefe('Symbol auf dem Desktop', fs.existsSync(link), link);
 starte(installiert, '--hintergrund');
 await warte(5000);
 starte(fs.existsSync(link) ? installiert : exe);
-s = await oberflaeche();
+s = await oberflaeche(false);
 await warte(3000); desktopbild('zweiter-start');
 pruefe('Fenster geht beim zweiten Start auf', !!s && fenster().includes('MorniBoard'), fenster());
 if (s) {
@@ -112,12 +122,12 @@ if (s) {
   pruefe('Sounds sind noch da', await s.locator('.taste').count() > 0);
 }
 p = probe('standard', MIKRO);
-pruefe('Stimme kommt nach dem Neustart an', p.standard_mikro?.includes('CABLE Output') && p.ton > 0.003, p);
+pruefe('Stimme kommt nach dem Neustart an', p.standard_mikro?.includes('CABLE Output') && p.spitze > 0.003, p);
 
 // 5. Fünfmal kalt starten: nie darf das Einrichten kommen
 let falsch = 0;
 for (let i = 0; i < 5; i++) {
-  await browser?.close().catch(() => {});
+  await s?.close();
   await toete();
   starte(exe);
   s = await oberflaeche();
