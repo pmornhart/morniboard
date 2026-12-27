@@ -29,7 +29,7 @@ def tabelle(kopf, *zeilen, breiten):
 
 d.add_picture(str(D / "logo.png"), width=Cm(2.6))
 d.add_heading("MorniBoard", 0)
-d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.0.0, 26.12.2026.")
+d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.0.0, 27.12.2026.")
 bild("board.png", "Das Soundboard mit einem importierten Board")
 d.add_heading("Einrichten", 1)
 punkte("MorniBoard.exe starten. Warnt Windows, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.",
@@ -58,8 +58,13 @@ bild("streamdeck.png", "Ein Stream Deck mit 11 Board-Plätzen", 12)
 d.add_heading("Warum deine Stimme nicht doppelt im Stream landet", 1)
 d.add_paragraph("Discord nimmt beim Teilen von Ton alles auf, was andere Programme abspielen, egal auf welchem Gerät. Gibt ein Programm dein Mikrofon normal an ein virtuelles Gerät weiter, hören die Zuschauer dich zweimal. MorniBoard schreibt exklusiv ins virtuelle Kabel, am mitschneidbaren Windows-Mischer vorbei. Ob das bei dir klappt, misst der Knopf „Stream testen“ in den Einstellungen.")
 bild("signalweg.png", "Weg von Stimme und Sounds")
+d.add_heading("SteelSeries Sonar", 1)
+d.add_paragraph("Sonar spielt deine gefilterte Stimme auf ein eigenes Gerät namens „SteelSeries Sonar - Microphone“. Discord schneidet beim Streamen auch dieses Gerät mit, und die Zuschauer hören dich doppelt. MorniBoard schaltet Discord genau dort stumm. Im Anruf hören dich alle normal weiter.")
+punkte("Sonar und ClearCast anlassen, in Discord als Eingabegerät „Default“ lassen.",
+       "MorniBoard nimmt das Sonar-Mikrofon, wenn es vorher der Windows-Standard war. Sonst in den Einstellungen unter „Mein Mikrofon“ auswählen.",
+       "Der Schalter dafür erscheint in den Einstellungen, sobald Sonar läuft.")
 d.add_heading("Einstellungen", 1)
-bild("einstellungen.png", "Alles auf einen Blick", 14)
+bild("einstellungen.png", "Alles auf einen Blick", 12)
 d.add_heading("Wenn etwas nicht klappt", 1)
 tabelle(("Problem", "Lösung"),
         ("Andere hören keine Sounds", "Discord: Rauschunterdrückung auf „Keine“, Eingabegerät „Default“. Bei Push-to-Talk die Taste halten."),

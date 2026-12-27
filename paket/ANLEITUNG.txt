@@ -44,6 +44,17 @@ MORNIBOARD - KURZANLEITUNG
    MorniBoard schneidet sich dabei selbst so mit, wie Discord es tut,
    und sagt dir, ob deine Stimme im Stream doppelt zu hören wäre.
 
+6. STEELSERIES SONAR
+   - Sonar und die Geräuschunterdrückung (ClearCast) einfach anlassen.
+     MorniBoard nimmt das Sonar-Mikrofon, wenn es vorher dein
+     Windows-Standard war. Sonst: Einstellungen > Mein Mikrofon >
+     "SteelSeries Sonar - Microphone".
+   - In Discord trotzdem "Default" als Eingabegerät lassen.
+   - Discord schneidet beim Streamen auch das Sonar-Mikrofon mit.
+     MorniBoard schaltet Discord genau dort stumm, damit dich die
+     Zuschauer nicht doppelt hören. Deine Freunde im Anruf hören dich
+     normal weiter. Abschalten geht in den Einstellungen.
+
 GUT ZU WISSEN
    - Fenster schließen beendet MorniBoard nicht, es läuft neben der Uhr
      weiter. Richtig beenden: Rechtsklick auf das Symbol, "Beenden".

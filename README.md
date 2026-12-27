@@ -17,6 +17,7 @@
 - **Stream Deck:** Die Tasten füllen sich von selbst mit deinem Board und zeigen Name und Farbe.
 - **Echtzeit:** Dein Mikrofon ist wenige Hundertstelsekunden später bei den anderen.
 - **Kein doppeltes Mikro im Discord-Stream:** MorniBoard hält seine Tonspuren aus dem geteilten Bildschirmton heraus und kann das selbst nachmessen.
+- **SteelSeries Sonar:** ClearCast bleibt an. MorniBoard nimmt das gefilterte Sonar-Mikrofon und schaltet Discord auf Sonars Mikrofon-Gerät stumm, damit deine Stimme nicht noch einmal im Stream landet.
 - **Gleich laut:** Leise und laute Memes werden angeglichen, nichts übersteuert.
 
 ## Installieren

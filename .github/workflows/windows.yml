@@ -28,6 +28,10 @@ jobs:
       - name: Virtuelle Tongeräte
         shell: pwsh
         run: |
+          # Windows Server sperrt Programmen das Mikrofon, normale PCs nicht.
+          foreach ($w in 'HKLM:', 'HKCU:') { foreach ($u in '', '\NonPackaged') {
+            $k = "$w\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$u"
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
           Start-Service audiosrv -ErrorAction SilentlyContinue
           Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip -OutFile cable.zip
           if ((Get-FileHash cable.zip).Hash -ne 'bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90') { throw 'VB-CABLE hat sich geaendert' }
