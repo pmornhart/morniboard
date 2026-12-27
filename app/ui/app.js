@@ -81,7 +81,9 @@ function zeichne() {
   for (const x of [$('sonar_schutz'), document.querySelector('label[for=sonar_schutz]')]) x.hidden = !z.ton.sonar;
   stand();
   // Erst fragen, wenn die Tongeräte geprüft sind. Sonst käme das Einrichten bei jedem Start wieder.
-  if (erstmals && z.ton.geprueft) { erstmals = false; if (!e.eingerichtet || !z.ton.kabel_da) $('d-einrichten').showModal(); }
+  // Wer einmal eingerichtet hat, sieht das Fenster nie wieder von selbst. Fehlt etwas, sagt es das rote Band.
+  if (erstmals && z.ton.geprueft) { erstmals = false; if (!e.eingerichtet) { $('d-einrichten').dataset.selbst = 1; $('d-einrichten').showModal(); } }
+  if (e.eingerichtet && $('d-einrichten').dataset.selbst) $('d-einrichten').close();
 }
 
 let ms = 0;
@@ -89,13 +91,15 @@ function stand() {
   const t = z.ton, s = $('stand');
   if (!t.geprueft) { s.className = ''; s.textContent = 'Tongeräte werden geprüft'; return; }
   const offen = !z.einstellungen.eingerichtet || !t.kabel_da;
-  const problem = offen ? 'Noch nicht eingerichtet'
+  const problem = !z.einstellungen.eingerichtet ? 'Noch nicht eingerichtet'
+    : !t.kabel_da ? 'Das virtuelle Mikrofon fehlt. Starte Windows einmal neu. Kommt das hier wieder, klick auf „Jetzt einrichten“.'
     : !t.mikro ? 'Kein Mikrofon gefunden'
     : t.fehler_mikro ? 'Dein Mikrofon lässt sich nicht öffnen'
     : t.fehler_kabel ? 'Das virtuelle Mikrofon lässt sich nicht öffnen'
     : !t.kopfhoerer || t.fehler_kopf ? 'Dein Kopfhörer lässt sich nicht öffnen, du hörst die Sounds nicht. Wähle ihn in den Einstellungen aus.'
     : t.streit ? `Ein anderes Programm stellt dein Mikrofon ständig auf „${t.streit}“ um. Wähle in Discord unter Sprache & Video als Eingabegerät „CABLE Output“.`
     : t.discord_falsch ? `Discord hört gerade auf „${t.discord_falsch}“. Stell in Discord unter Sprache & Video das Eingabegerät auf „Default“.`
+    : t.kopf_leise ? `„${t.kopfhoerer}“ ist in Windows stumm oder ganz leise, du hörst die Sounds nicht.`
     : still > 125 && !z.stumm ? 'Von deinem Mikrofon kommt kein Ton. Ist es stumm oder das falsche?'
     : t.schutz === 'offen' ? 'Stream-Schutz fehlt, bitte Stream testen' : '';
   s.className = problem ? 'schlecht' : '';
@@ -267,6 +271,7 @@ $('b-zu').onclick = () => $('d-board').close();
 $('einrichten-los').onclick = async e => {
   const k = e.currentTarget, f = $('einrichten-fehler');
   if (k.dataset.fertig) return $('d-einrichten').close();
+  delete $('d-einrichten').dataset.selbst;
   k.disabled = true; f.hidden = true;
   try {
     const r = await sende('einrichten');
@@ -310,8 +315,35 @@ $('test').onclick = async e => {
 };
 for (const k of document.querySelectorAll('.hoerprobe')) k.onclick = async () => {
   const r = await warte(k, 'hoerprobe', 'Jetzt reden …');
-  if (r) hinweis(r.spitze > 0.003 ? 'So hört dich Discord' : 'Es kam nichts an. Wähle in den Einstellungen unter „Mein Mikrofon“ das richtige aus.', r.spitze > 0.003 ? 'gut' : 'fehler');
+  if (r?.spitze > 0.003) { hinweis('So hört dich Discord', 'gut'); setTimeout(() => kopfDialog(false), 3200); }
+  else if (r) hinweis( 'Es kam nichts an. Wähle in den Einstellungen unter „Mein Mikrofon“ das richtige aus.', 'fehler');
 };
+/** Geräte zum Durchklicken: Jeder Klick stellt um und plingt genau auf dem Weg, den später die Sounds nehmen. */
+async function kopfDialog(nurSuchen) {
+  const g = await tu('geraete');
+  if (!g) return;
+  $('d-kopf').querySelector('h2').textContent = nurSuchen ? 'Kopfhörer finden' : 'Hast du dich gehört?';
+  $('kopf-text').hidden = $('d-kopf').querySelector('h3').hidden = nurSuchen;
+  $('kopf-liste').replaceChildren(...g.kopfhoerer.map(x => {
+    const k = el('button', { type: 'button', className: 'leise', textContent: x.name });
+    const an = () => z.einstellungen.kopfhoerer ? z.einstellungen.kopfhoerer === x.id : z.ton.kopfhoerer === x.name;
+    k.setAttribute('aria-pressed', an());
+    k.onclick = async () => {
+      for (const y of $('kopf-liste').children) { y.disabled = true; y.setAttribute('aria-pressed', y === k); }
+      // Steht der eigene Regler auf null, hört man auch auf dem richtigen Gerät nichts.
+      await tu('einstellungen', { kopfhoerer: x.id, ...(z.einstellungen.laut_ich < .15 ? { laut_ich: .5 } : {}) });
+      for (let i = 0; i < 20 && z.ton.kopfhoerer !== x.name; i++) await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 300));
+      await tu('pling');
+      for (const y of $('kopf-liste').children) y.disabled = false;
+      if (z.ton.kopf_leise) hinweis('Dieses Gerät ist in Windows stumm oder ganz leise.', 'fehler');
+    };
+    return k;
+  }));
+  if (!$('d-kopf').open) $('d-kopf').showModal();
+}
+$('kopf-zu').onclick = () => $('d-kopf').close();
+$('kopf-finden').onclick = () => kopfDialog(true);
 $('bericht').onclick = async e => {
   const r = await warte(e.currentTarget, 'bericht', 'Moment');
   if (r) navigator.clipboard.writeText(r.text).then(() => hinweis('Bericht kopiert, jetzt einfach einfügen', 'gut'), () => hinweis('Kopieren klappt nicht', 'fehler'));

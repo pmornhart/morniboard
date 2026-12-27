@@ -1,4 +1,4 @@
-# Stand: 27.12.2026, Version 1.1.1
+# Stand: 27.12.2026, Version 1.1.2
 
 Fertig: App, Stream-Deck-Plugin, Browser-Erweiterung, Einrichtung, Update, Doku, Schutz für SteelSeries Sonar.
 
@@ -18,6 +18,8 @@ Neu dazu: „Mich selbst hören“ (nimmt auf, was Discord hört), rotes Warnban
 
 Release v1.1.1 ist seit 27.12.2026 draußen, Datei geprüft, Update von 1.1.0 klappt (unter Wine).
 
-Offen: Rückmeldung von Philips PC zu 1.1.1, echtes Stream Deck.
+Philips Rückmeldung zu 1.1.1: „Mich selbst hören“ meldet „So hört dich Discord“, das Mikrofon kommt also am Kabel an, aber er hört nichts. Und das Einrichten kam wieder. Ursache auf seinem PC nicht belegt. 1.1.2: „Kopfhörer finden“ (Geräte anklicken, bis es plingt), Warnung bei stummem Gerät, Sonar-Geräte ohne Exklusivmodus, Einrichten läuft von selbst, sobald das Kabel da ist, Start aus einer Store-App heraus wird umgeleitet.
+
+Offen: Rückmeldung von Philips PC zu 1.1.2, echtes Stream Deck.
 
 Sonar: `ton_win.rs`, `sonar_schutz` schaltet Discord-Sitzungen auf den Wiedergabegeräten „SteelSeries Sonar - Microphone“ und „- Stream“ stumm. Ist Sonar der Standard-Lautsprecher, spielt MorniBoard direkt auf den Kopfhörer, den Sonar benutzt.

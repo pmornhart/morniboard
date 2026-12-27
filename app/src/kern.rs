@@ -405,6 +405,10 @@ impl Kern {
             }
             "stumm" => return Ok(json!({"stumm": self.stumm(v["an"].as_bool())})),
             "zustand" => return Ok(self.zustand()),
+            "pling" => {
+                self.pling();
+                return Ok(Value::Null);
+            }
             "import" => return self.import_text(text(v, "text")?).await,
             "suche" => {
                 let f = holen::suche(&self.netz, v["wort"].as_str().unwrap_or(""), v["seite"].as_u64().unwrap_or(1) as u32).await?;
@@ -543,7 +547,7 @@ impl Kern {
     #[cfg(not(windows))]
     async fn system(self: &Arc<Self>, op: &str, _v: &Value) -> Result<Value> {
         match op {
-            "geraete" => Ok(json!({"mikros": [{"id": "m1", "name": "Mikrofon (RØDE NT-USB)"}], "kopfhoerer": [{"id": "k1", "name": "Kopfhörer (Arctis Nova 7)"}]})),
+            "geraete" => Ok(json!({"mikros": [{"id": "m1", "name": "Mikrofon (RØDE NT-USB)"}], "kopfhoerer": [{"id": "k1", "name": "Kopfhörer (Arctis Nova 7)"}, {"id": "k2", "name": "SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)"}, {"id": "k3", "name": "LG ULTRAGEAR (NVIDIA High Definition Audio)"}]})),
             "einrichten" => {
                 for (i, t) in ["kopieren", "kabel", "mikro", "streamdeck"].iter().enumerate() {
                     self.melde(json!({"t": "einrichtung", "schritt": t, "stand": "läuft"}));

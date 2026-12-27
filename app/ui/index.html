@@ -75,6 +75,7 @@
   </div>
   <div class="aktionen">
     <div><b>Mikrofon testen</b><span>Drei Sekunden reden, dann hörst du dich so, wie Discord dich hört.</span><button type="button" class="leise hoerprobe">Mich selbst hören</button></div>
+    <div><b>Kopfhörer finden</b><span>Du hörst keine Sounds? Geräte anklicken, bis es plingt.</span><button type="button" class="leise" id="kopf-finden">Suchen</button></div>
     <div><b>Discord-Stream</b><span id="test-text">Prüfen, ob deine Stimme nicht doppelt im Stream landet.</span><button type="button" class="leise" id="test">Stream testen</button></div>
     <div><b>Stream Deck</b><span>Plugin installieren oder erneuern.</span><button type="button" class="leise" id="sd">Installieren</button></div>
     <div><b>Knopf auf MyInstants</b><span>Ordner öffnen, dann im Browser auf der Erweiterungsseite den Entwicklermodus einschalten und „Entpackte Erweiterung laden“ wählen.</span><button type="button" class="leise" id="erw">Ordner öffnen</button></div>
@@ -83,6 +84,15 @@
     <div><b>Version <span id="version"></span></b><span id="update-text">Nach einer neuen Version suchen.</span><button type="button" class="leise" id="update">Suchen</button></div>
   </div>
   <div class="knoepfe"><button type="button" id="ein-zu">Fertig</button><button type="button" class="leise" id="neu-einrichten">Neu einrichten</button><button type="button" class="weg" id="entfernen">MorniBoard entfernen</button></div>
+</dialog>
+
+<dialog id="d-kopf">
+  <h2>Hast du dich gehört?</h2>
+  <p id="kopf-text">Dein Mikrofon kommt bei Discord an. Hast du dich eben selbst gehört, ist alles fertig.</p>
+  <h3>Nichts gehört?</h3>
+  <p>Klick die Geräte der Reihe nach an, bis du ein Pling hörst. Das ist dann dein Kopfhörer.</p>
+  <div id="kopf-liste" role="group" aria-label="Kopfhörer wählen"></div>
+  <div class="knoepfe"><button type="button" id="kopf-zu">Ja, ich höre was</button></div>
 </dialog>
 
 <dialog id="d-entfernen">
@@ -112,6 +122,7 @@
       <p>Discord nimmt beim Streamen den Ton aller Programme auf. MorniBoard hält seine eigenen Spuren dort heraus.</p></details>
     <details><summary>Wenn etwas nicht klappt</summary>
       <ul><li>Zuerst in den Einstellungen „Mich selbst hören“ klicken. Hörst du dich dort, liegt es an Discord. Hörst du dich nicht, stimmt „Mein Mikrofon“ nicht.</li>
+      <li>Du selbst hörst keine Sounds: in den Einstellungen „Kopfhörer finden“ und die Geräte anklicken, bis es plingt.</li>
       <li>Andere hören keine Sounds: in Discord die Rauschunterdrückung auf „Keine“ und das Eingabegerät auf „Default“ stellen.</li>
       <li>Andere hören dich nicht: Steht unten links „Mikro an“? Stimmt „Mein Mikrofon“ in den Einstellungen?</li>
       <li>„Noch nicht eingerichtet“ bleibt stehen: Windows neu starten, dann „Neu einrichten“.</li>

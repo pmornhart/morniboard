@@ -132,7 +132,21 @@ impl Bestand {
     pub fn laden(ordner: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(ordner.join("sounds"))?;
         let datei = ordner.join("morniboard.json");
-        if let Ok(t) = std::fs::read(&datei) {
+        // Ein Virenscanner hält die Datei manchmal kurz fest. Nie deshalb mit leeren Einstellungen anfangen.
+        let mut inhalt = std::fs::read(&datei);
+        for _ in 0..20 {
+            if !inhalt.as_ref().is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            inhalt = std::fs::read(&datei);
+        }
+        if let Err(e) = &inhalt {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                anyhow::bail!("{} lässt sich nicht lesen: {e}", datei.display());
+            }
+        }
+        if let Ok(t) = inhalt {
             match serde_json::from_slice::<Bestand>(&t) {
                 Ok(mut b) if !b.boards.is_empty() => {
                     b.ordner = ordner;

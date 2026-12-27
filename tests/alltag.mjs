@@ -105,6 +105,13 @@ if (s) {
   const r = await h;
   p = probe('Hi-Fi Cable Output');
   pruefe('Mich selbst hören', r.spitze > 0.003 && p.spitze > 0.02, { aufnahme: r, kopfhoerer: p.spitze });
+  await s.locator('#d-kopf').waitFor({ timeout: 8000 }).catch(() => {});
+  await s.evaluate(() => kopfDialog(true));
+  await s.locator('#kopf-liste button').first().click();
+  p = probe('Hi-Fi Cable Output'); const p2 = probe('Hi-Fi Cable Output');
+  pruefe('Kopfhörer finden: Pling kommt an', Math.max(p.spitze, p2.spitze) > 0.02, [p.spitze, p2.spitze]);
+  desktopbild('kopfhoerer-gewaehlt');
+  await s.locator('#kopf-zu').click();
   const b2 = await s.evaluate(() => sende('bericht').catch(e => ({ text: e.message })));
   pruefe('Bericht nennt Geräte und verrät keinen Benutzernamen', b2.text.includes('CABLE Output') && !b2.text.includes('runneradmin'), b2.text.slice(0, 500));
   desktopbild('sounds');
@@ -143,6 +150,14 @@ for (let i = 0; i < 5; i++) {
   if (!s || await s.locator('#d-einrichten').evaluate(d => d.open)) falsch++;
 }
 desktopbild('fuenfter-kaltstart');
+// Philips Fall: MorniBoard hält sich für nicht eingerichtet, das Kabel ist aber da. Dann richtet es sich selbst ein.
+await s?.close(); await toete();
+const bestand = path.join(daten, 'morniboard.json');
+const j = JSON.parse(fs.readFileSync(bestand, 'utf8')); j.einstellungen.eingerichtet = false; fs.writeFileSync(bestand, JSON.stringify(j));
+starte(exe); s = await oberflaeche(); await warte(6000);
+const zu = s && !await s.locator('#d-einrichten').evaluate(d => d.open);
+const wieder = JSON.parse(fs.readFileSync(bestand, 'utf8')).einstellungen.eingerichtet;
+pruefe('Vergessenes Einrichten holt MorniBoard selbst nach', zu && wieder, { zu, wieder });
 pruefe('Fünf Kaltstarts der heruntergeladenen Datei ohne Einrichten', falsch === 0, `falsch: ${falsch}`);
 for (const f of ['fehler.log', 'protokoll.txt']) if (fs.existsSync(path.join(daten, f))) console.log(`--- ${f}\n${fs.readFileSync(path.join(daten, f), 'utf8').slice(-6000)}`);
 await browser?.close().catch(() => {});

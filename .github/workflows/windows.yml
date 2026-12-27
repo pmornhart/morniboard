@@ -93,6 +93,23 @@ jobs:
         shell: bash
         timeout-minutes: 8
         run: cd tests && npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core >/dev/null && node alltag.mjs ../pruefling/MorniBoard.exe ../helfer.exe ../bilder
+      - name: Start aus einer Store-App heraus
+        if: matrix.fassung == 'neu'
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: powershell
+        run: |
+          Stop-Process -Name MorniBoard -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+          $log = "$env:APPDATA\MorniBoard\protokoll.txt"; $vorher = @(Get-Content $log).Count
+          $gefunden = foreach ($p in Get-AppxPackage) { try { $m = Get-AppxPackageManifest $p; foreach ($a in $m.Package.Applications.Application) { if ($a.EntryPoint -eq 'Windows.FullTrustApplication') { [pscustomobject]@{ F = $p.PackageFamilyName; A = $a.Id } } } } catch {} }
+          $gefunden | Format-Table | Out-String | Write-Host
+          $g = $gefunden | Select-Object -First 1
+          if (-not $g) { Write-Host 'NICHT GEPRUEFT: keine passende Store-App auf dem Rechner'; exit 0 }
+          Invoke-CommandInDesktopPackage -PackageFamilyName $g.F -AppId $g.A -Command (Resolve-Path pruefling\MorniBoard.exe).Path -PreventBreakaway
+          Start-Sleep 15
+          Get-Process MorniBoard -ErrorAction SilentlyContinue | Format-Table Id, Path | Out-String | Write-Host
+          Get-Content $log | Select-Object -Skip $vorher | Select-String 'Start ' | Write-Host
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\$($g.F)\LocalCache\Roaming" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName | Out-String | Write-Host
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "bilder-${{ matrix.fassung }}", path: bilder }

@@ -15,6 +15,8 @@ pub struct Status {
     pub discord_falsch: String,
     /// Ein anderes Programm stellt das Windows-Standardmikrofon ständig um: dessen Gerät.
     pub streit: String,
+    /// Der Kopfhörer (oder MorniBoard darauf) ist in Windows stumm oder fast auf null.
+    pub kopf_leise: bool,
     pub kabel_da: bool,
     pub mikro: String,
     pub kopfhoerer: String,

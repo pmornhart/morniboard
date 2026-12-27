@@ -74,6 +74,9 @@ footer{display:flex;align-items:center;gap:16px;padding:12px 18px;flex-wrap:wrap
 .regler{display:flex;align-items:center;gap:8px;font-size:14px}
 input[type=range]{accent-color:var(--tinte);width:110px}
 #stand{flex:1;font-size:14px;color:var(--matt);min-width:150px}
+#kopf-liste{display:grid;gap:8px;margin:0 0 14px}
+#kopf-liste button{text-align:left;overflow:hidden;text-overflow:ellipsis}
+#kopf-liste button[aria-pressed=true]{background:#1f7a3d;color:#fff}
 #warnung{display:flex;align-items:center;gap:16px;flex-basis:100%;padding:12px 14px;border-radius:8px;background:#a82508;color:#fff;font-weight:600}
 #warnung span{flex:1}
 #warnung button{background:#fff;color:#111}

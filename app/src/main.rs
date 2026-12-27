@@ -103,6 +103,10 @@ fn main() -> Result<()> {
         return Ok(());
     }
     #[cfg(windows)]
+    if args.is_empty() && win::aus_fremdem_paket() {
+        return Ok(());
+    }
+    #[cfg(windows)]
     if !hat(win::VOM_INSTALLER) && win::ersetzt_alte(&rt)? {
         return Ok(());
     }

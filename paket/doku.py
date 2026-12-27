@@ -29,7 +29,7 @@ def tabelle(kopf, *zeilen, breiten):
 
 d.add_picture(str(D / "logo.png"), width=Cm(2.6))
 d.add_heading("MorniBoard", 0)
-d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.1.1, 27.12.2026.")
+d.add_paragraph("Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants. Version 1.1.2, 27.12.2026.")
 bild("board.png", "Das Soundboard mit einem importierten Board")
 d.add_heading("Einrichten", 1)
 punkte("MorniBoard.exe starten. Warnt Windows, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.",
@@ -70,6 +70,7 @@ tabelle(("Problem", "Lösung"),
         ("Andere hören keine Sounds", "Discord: Rauschunterdrückung auf „Keine“, Eingabegerät „Default“. Bei Push-to-Talk die Taste halten."),
         ("Andere hören mich nicht", "Einstellungen, „Mich selbst hören“: Hörst du dich dort, liegt es an Discord (Eingabegerät „Default“). Sonst: Läuft MorniBoard neben der Uhr? Steht unten „Mikro an“? In den Einstellungen das richtige Mikrofon wählen."),
         ("„Noch nicht eingerichtet“ bleibt stehen", "Windows einmal neu starten, dann „Neu einrichten“."),
+        ("Ich höre die Sounds nicht", "Einstellungen, „Kopfhörer finden“: Geräte anklicken, bis es plingt."),
         ("Etwas anderes", "Einstellungen, „Es klappt etwas nicht?“, „Kopieren“: Bericht zum Weiterschicken."),
         ("Seite lässt sich nicht importieren", "Profile und Favoriten sperrt MyInstants für Programme. Den Browser-Knopf nehmen."),
         ("Stream-Test meldet doppelte Stimme", "Andere Programme schließen, die „CABLE Input“ benutzen, und MorniBoard neu starten."), breiten=(5.4, 11.2))

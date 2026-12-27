@@ -8,6 +8,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use include_dir::{include_dir, Dir};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -136,7 +137,7 @@ pub fn fenster(rt: tokio::runtime::Runtime, r: Result<(Arc<Kern>, String)>, vers
     if std::env::current_exe().is_ok_and(|e| e == programm()) {
         let _ = in_apps_eintragen(&programm());
     }
-    bestand::protokoll(&format!("Start {} aus {:?}, versteckt: {versteckt}", env!("CARGO_PKG_VERSION"), std::env::current_exe()));
+    bestand::protokoll(&format!("Start {} aus {:?}, versteckt: {versteckt}, Paket: {:?}", env!("CARGO_PKG_VERSION"), std::env::current_exe(), paket()));
     if programm().exists() && !k.bestand.lock().unwrap().einstellungen.desktop_symbol {
         symbol_anlegen(&k);
     }
@@ -278,14 +279,22 @@ fn mikro_waechter(pid: u32) {
 fn geraete_waechter(k: Arc<Kern>) {
     std::thread::spawn(move || {
         tw::com();
-        let (beginn, mut alt) = (Instant::now(), String::new());
+        let (beginn, mut alt, mut versucht) = (Instant::now(), String::new(), false);
         loop {
-            let r = geraete_abgleich(&k);
-            let eingerichtet = k.bestand.lock().unwrap().einstellungen.eingerichtet;
+            let mut r = geraete_abgleich(&k);
+            let mut eingerichtet = k.bestand.lock().unwrap().einstellungen.eingerichtet;
+            // Ist das Kabel schon da, braucht es weder Klick noch Erlaubnis: still selbst einrichten.
+            if !eingerichtet && !versucht && !EINRICHTEN_LAEUFT.load(Relaxed) && k.ton.gemeinsam.status.lock().unwrap().kabel_da {
+                versucht = true;
+                let e = einstellen(&k);
+                bestand::protokoll(&format!("Selbst eingerichtet: {:?}", e.map_err(|e| e.to_string())));
+                r = geraete_abgleich(&k);
+                eingerichtet = true;
+            }
             k.ton.gemeinsam.status(|s| {
                 // Nach dem Hochfahren tauchen Tongeräte oft erst nach einigen Sekunden auf.
                 let bereit = s.kabel_da && !s.mikro.is_empty() && !s.kopfhoerer.is_empty();
-                s.geprueft |= bereit || !eingerichtet || beginn.elapsed() > Duration::from_secs(20);
+                s.geprueft |= bereit || (!eingerichtet && beginn.elapsed() > Duration::from_secs(3)) || beginn.elapsed() > Duration::from_secs(20);
             });
             let st = serde_json::to_string(&*k.ton.gemeinsam.status.lock().unwrap()).unwrap_or_default();
             let neu = format!("{st} Abgleich: {:?}", r.err().map(|e| e.to_string()));
@@ -325,9 +334,12 @@ fn geraete_abgleich(k: &Kern) -> Result<()> {
         "bereit"
     };
     let falsch = if e.eingerichtet { tw::discord_falsch().unwrap_or_default() } else { String::new() };
+    let kopf = k.ton.gemeinsam.ziele.lock().unwrap().kopf.clone();
+    let leise = kopf.is_some_and(|id| tw::leise(&id).unwrap_or(false));
     k.ton.gemeinsam.status(|s| {
         s.sonar = sonar.into();
         s.discord_falsch = falsch;
+        s.kopf_leise = leise;
     });
     if let (true, Some(kabel)) = (e.eingerichtet, &w.kabel_mikro) {
         let std = tw::standard(true);
@@ -466,8 +478,8 @@ fn bericht(k: &Kern) -> String {
     let log = std::fs::read(bestand::daten_ordner().join("protokoll.txt")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     let ab = log.char_indices().rev().nth(8000).map_or(0, |(i, _)| i);
     let t = format!(
-        "MorniBoard {}\nAufnahme: {}\nWiedergabe: {}\nStandard: {} / {}\nStatus: {}\n\n{}",
-        env!("CARGO_PKG_VERSION"), namen(tw::geraete(true)), namen(tw::geraete(false)), std(true), std(false),
+        "MorniBoard {}\nEingerichtet: {}\nAufnahme: {}\nWiedergabe: {}\nStandard: {} / {}\nStatus: {}\n\n{}",
+        env!("CARGO_PKG_VERSION"), k.bestand.lock().unwrap().einstellungen.eingerichtet, namen(tw::geraete(true)), namen(tw::geraete(false)), std(true), std(false),
         serde_json::to_string(&*k.ton.gemeinsam.status.lock().unwrap()).unwrap_or_default(), &log[ab..],
     );
     match std::env::var("USERNAME") {
@@ -478,20 +490,57 @@ fn bericht(k: &Kern) -> String {
 
 // ---------- Einrichtung ----------
 
+/// Solange jemand auf „Einrichten“ geklickt hat, mischt sich der Wächter nicht ein.
+static EINRICHTEN_LAEUFT: AtomicBool = AtomicBool::new(false);
+
 fn einrichten(k: &Arc<Kern>) -> Result<Value> {
+    EINRICHTEN_LAEUFT.store(true, Relaxed);
+    let r = einrichten_jetzt(k);
+    EINRICHTEN_LAEUFT.store(false, Relaxed);
+    r
+}
+
+fn einrichten_jetzt(k: &Arc<Kern>) -> Result<Value> {
     let schritt = |s: &str, stand: &str| k.melde(json!({"t": "einrichtung", "schritt": s, "stand": stand}));
     schritt("kopieren", "läuft");
-    installieren()?;
-    symbol_anlegen(k);
-    let auto = k.bestand.lock().unwrap().einstellungen.autostart;
-    autostart(auto)?;
-    schritt("kopieren", "fertig");
+    // Klappt hier etwas nicht, läuft der Rest trotzdem: Ohne Kabel und Mikrofon hört dich niemand.
+    let kopiert = ablegen(k);
+    schritt("kopieren", if kopiert.is_ok() { "fertig" } else { "fehlt" });
 
     schritt("kabel", "läuft");
     let neustart = !kabel_installieren(k)?;
     schritt("kabel", if neustart { "neustart" } else { "fertig" });
 
     schritt("mikro", "läuft");
+    mikro_merken(k);
+    // Klappt das Umstellen nicht, läuft der Rest trotzdem; die Oberfläche sagt, was von Hand zu tun ist.
+    let von_hand = !neustart && geraete_abgleich(k).is_err();
+    schritt("mikro", if neustart { "neustart" } else if von_hand { "von Hand" } else { "fertig" });
+
+    schritt("streamdeck", "läuft");
+    let sd = plugin_oeffnen(k)?;
+    schritt("streamdeck", if sd { "fertig" } else { "fehlt" });
+    if let Err(e) = kopiert {
+        bestand::protokoll(&format!("Einrichten, Ablegen: {e:#}"));
+    }
+    Ok(json!({"neustart": neustart, "streamdeck": sd, "von_hand": von_hand}))
+}
+
+/// Alles vom Einrichten, was ohne Klick und ohne Erlaubnis geht.
+fn einstellen(k: &Arc<Kern>) -> Result<()> {
+    let r = ablegen(k);
+    mikro_merken(k);
+    r
+}
+
+fn ablegen(k: &Arc<Kern>) -> Result<()> {
+    installieren()?;
+    symbol_anlegen(k);
+    let auto = k.bestand.lock().unwrap().einstellungen.autostart;
+    autostart(auto)
+}
+
+fn mikro_merken(k: &Arc<Kern>) {
     let gemerkt = k.bestand.lock().unwrap().einstellungen.echtes_mikro.clone();
     let mikro = tw::finde_mikro(&gemerkt);
     {
@@ -503,14 +552,6 @@ fn einrichten(k: &Arc<Kern>) -> Result<Value> {
     }
     k.geaendert();
     k.sichern();
-    // Klappt das Umstellen nicht, läuft der Rest trotzdem; die Oberfläche sagt, was von Hand zu tun ist.
-    let von_hand = !neustart && geraete_abgleich(k).is_err();
-    schritt("mikro", if neustart { "neustart" } else if von_hand { "von Hand" } else { "fertig" });
-
-    schritt("streamdeck", "läuft");
-    let sd = plugin_oeffnen(k)?;
-    schritt("streamdeck", if sd { "fertig" } else { "fehlt" });
-    Ok(json!({"neustart": neustart, "streamdeck": sd, "von_hand": von_hand}))
 }
 
 fn installieren() -> Result<()> {
@@ -589,6 +630,33 @@ fn in_apps_eintragen(exe: &std::path::Path) -> Result<()> {
 pub const VOM_INSTALLER: &str = "--installiert";
 
 /// Neue .exe heruntergeladen und gestartet: Sie löst die installierte ältere Version ab.
+/// Aus einer Store-App heraus gestartete Programme sehen einen eigenen, umgeleiteten Datenordner.
+/// Einstellungen und Installation wären beim nächsten Start über das Desktop-Symbol weg.
+fn paket() -> String {
+    unsafe {
+        let mut n = 256u32;
+        let mut b = [0u16; 256];
+        let r = windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName(&mut n, Some(windows::core::PWSTR(b.as_mut_ptr())));
+        if r.is_err() { String::new() } else { String::from_utf16_lossy(&b[..(n as usize).saturating_sub(1).min(256)]) }
+    }
+}
+
+/// Startet sich in dem Fall über den Explorer neu, der außerhalb der Umleitung läuft.
+pub fn aus_fremdem_paket() -> bool {
+    let p = paket();
+    if p.is_empty() {
+        return false;
+    }
+    // Höchstens einmal in 30 Sekunden, damit nie eine Schleife entsteht.
+    let merker = std::env::temp_dir().join("MorniBoard-Neustart");
+    let gerade = std::fs::metadata(&merker).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() < 30));
+    if gerade || std::fs::write(&merker, b"").is_err() {
+        return false;
+    }
+    let Ok(exe) = std::env::current_exe() else { return false };
+    Command::new("explorer.exe").arg(exe).spawn().is_ok()
+}
+
 pub fn ersetzt_alte(rt: &tokio::runtime::Runtime) -> Result<bool> {
     if !programm().exists() || std::env::current_exe()? == programm() {
         return Ok(false);

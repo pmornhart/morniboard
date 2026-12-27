@@ -216,17 +216,44 @@ fn sitzungen(id: &str, programm: &str) -> Result<Vec<IAudioSessionControl2>> {
 }
 
 /// Der Kopfhörer, auf den Sonar gerade ausgibt. Gemerkt, damit Pausen nichts umschalten.
+/// Gibt Sonar inzwischen woanders aus, gilt das neue Gerät.
 fn sonar_kopfhoerer(aus: &[Geraet]) -> Option<Geraet> {
     static ZULETZT: Mutex<String> = Mutex::new(String::new());
     let mut z = ZULETZT.lock().unwrap();
-    if !aus.iter().any(|g| g.id == *z) {
-        let aktiv = |g: &&Geraet| {
+    let mut aktiv: Vec<&Geraet> = aus
+        .iter()
+        .filter(|g| {
             !g.ist_sonar() && !g.ist_virtuell()
                 && sitzungen(&g.id, "steelseries").is_ok_and(|l| l.iter().any(|s| unsafe { s.GetState() } == Ok(AudioSessionStateActive)))
-        };
-        *z = aus.iter().find(aktiv)?.id.clone();
+        })
+        .collect();
+    // Sonar bedient manchmal mehrere Geräte zugleich: Headset vor Monitor und Lautsprecher.
+    aktiv.sort_by_key(|g| {
+        let n = g.name.to_lowercase();
+        !["arctis", "headset", "kopfh", "headphone"].iter().any(|w| n.contains(w))
+    });
+    if !aktiv.is_empty() && !aktiv.iter().any(|g| g.id == *z) {
+        *z = aktiv[0].id.clone();
+        crate::bestand::protokoll(&format!("Sonar gibt aus auf: {}", aktiv.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(" | ")));
     }
     aus.iter().find(|g| g.id == *z).cloned()
+}
+
+/// Ist das Gerät selbst oder MorniBoard im Windows-Lautstärkemixer stumm oder fast auf null?
+pub fn leise(id: &str) -> Result<bool> {
+    unsafe {
+        let v: windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume = hole(id)?.Activate(CLSCTX_ALL, None)?;
+        if v.GetMute()?.as_bool() || v.GetMasterVolumeLevelScalar()? < 0.02 {
+            return Ok(true);
+        }
+        for s in sitzungen(id, "morniboard")? {
+            let v: ISimpleAudioVolume = s.cast()?;
+            if v.GetMute()?.as_bool() || v.GetMasterVolume()? < 0.02 {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 /// Schaltet ein Programm auf den passenden Wiedergabegeräten stumm oder wieder laut.
@@ -529,8 +556,11 @@ fn ins_kabel(id: &str, m: &mut Mischer, g: &Gemeinsam, weiter: &dyn Fn() -> bool
 }
 
 fn auf_kopfhoerer(id: &str, m: &mut Mischer, g: &Gemeinsam, weiter: &dyn Fn() -> bool) -> Result<()> {
-    let (c, ok) = geteilt(id, true)?;
-    let name = geraet(&hole(id)?)?.name;
+    // Ein Sonar-Gerät reicht den Ton erst durch Mitschneiden an den Kopfhörer weiter.
+    // Mit dem Schutz käme dort Stille heraus, also lieber hörbar als geschützt.
+    let g0 = geraet(&hole(id)?)?;
+    let (c, ok) = geteilt(id, !g0.ist_sonar())?;
+    let name = g0.name;
     g.status(|s| {
         s.kopfhoerer = name;
         s.schutz_kopf = ok;

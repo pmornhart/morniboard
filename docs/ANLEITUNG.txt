@@ -59,6 +59,8 @@ WENN ETWAS NICHT KLAPPT
    - Einstellungen > Mich selbst hören: drei Sekunden reden, danach
      hörst du dich so, wie Discord dich hört. Hörst du nichts, stimmt
      Einstellungen > Mein Mikrofon nicht.
+   - Du hörst die Sounds nicht: Einstellungen > Kopfhörer finden. Geräte
+     anklicken, bis es plingt.
    - Ein rotes Band oben im Fenster sagt, was fehlt, zum Beispiel wenn
      Discord auf ein anderes Mikrofon hört.
    - Einstellungen > Es klappt etwas nicht? > Kopieren: Bericht über
