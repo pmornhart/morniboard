@@ -2,6 +2,7 @@
 <h1 align="center">MorniBoard</h1>
 <p align="center">Soundboard für Windows mit eigenem Mikrofon, Stream-Deck-Plugin und Import von MyInstants mit einem Klick.</p>
 <p align="center">
+<img src="https://img.shields.io/github/v/release/pmornhart/morniboard?label=Version&color=1a1d1b" alt="Aktuelle Version">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1d1b" alt="Windows 10 und 11">
 <img src="https://img.shields.io/badge/Stream%20Deck-6.6%2B-e2401f" alt="Stream Deck 6.6 oder neuer">
 <img src="https://img.shields.io/badge/Lizenz-MIT-1f7a3d" alt="MIT-Lizenz">
