@@ -16,6 +16,8 @@ Neu dazu: „Mich selbst hören“ (nimmt auf, was Discord hört), rotes Warnban
 
 `tests/alltag.mjs` geht in GitHub Actions auf Windows ohne VB-CABLE den Weg eines Nutzers. Vor jedem Release muss der Job `alltag (neu)` grün sein.
 
+Release v1.1.1 ist seit 27.12.2026 draußen, Datei geprüft, Update von 1.1.0 klappt (unter Wine).
+
 Offen: Rückmeldung von Philips PC zu 1.1.1, echtes Stream Deck.
 
 Sonar: `ton_win.rs`, `sonar_schutz` schaltet Discord-Sitzungen auf den Wiedergabegeräten „SteelSeries Sonar - Microphone“ und „- Stream“ stumm. Ist Sonar der Standard-Lautsprecher, spielt MorniBoard direkt auf den Kopfhörer, den Sonar benutzt.
